@@ -31,6 +31,15 @@ import type {
   PollWithId,
 } from "@razzia/common/types/poll"
 import type {
+  WallDeleteOutcome,
+  WallHostView,
+  WallOutcome,
+  WallPhoneView,
+  WallRecordReply,
+  WallSendOutcome,
+  WallsListReply,
+} from "@razzia/common/types/wall"
+import type {
   BackgroundRef,
   Dialect,
   ResolvedVisuals,
@@ -92,6 +101,8 @@ export interface ServerToClientEvents {
     visuals: ResolvedVisuals
     // Present only while a poll is open or showing its result.
     poll?: PollSnapshot
+    // Present only while an idea wall is on the stage.
+    wall?: WallPhoneView
   }) => void
   [EVENTS.PLAYER.UPDATE_LEADERBOARD]: (_data: {
     leaderboard: PublicPlayer[]
@@ -106,6 +117,7 @@ export interface ServerToClientEvents {
     visuals: ResolvedVisuals
     lecture?: LectureState
     poll?: PollSnapshot
+    wall?: WallHostView
   }) => void
   [EVENTS.MANAGER.CONFIG]: (_config: ManagerConfig) => void
   [EVENTS.QUIZZ.DATA]: (_data: {
@@ -127,6 +139,11 @@ export interface ServerToClientEvents {
   // Whether this phone can send a question: null when it is not a player of a
   // lecture room. Never anything else.
   [EVENTS.ASK.BOX]: (_box: AskBox | null) => void
+
+  // The idea wall: null means none on the stage. A phone is told its own
+  // card, never another's; the host page is told every card.
+  [EVENTS.WALL.STATE]: (_view: WallPhoneView | null) => void
+  [EVENTS.WALL.HOST]: (_view: WallHostView | null) => void
 
   // The presenter's inbox, to watching sockets with a manager login only.
   [EVENTS.ASKS.LIVE]: (_live: AskLive) => void
@@ -214,6 +231,37 @@ export interface ClientToServerEvents {
     _message: MessageGameId & { open: boolean },
     _ack: (_outcome: AskBoxOutcome) => void,
   ) => void
+  // The idea wall, by the game's manager only. A deck names the wall it
+  // means on a close or dismiss; the host's own buttons do not.
+  [EVENTS.MANAGER.START_WALL]: (
+    _message: MessageGameId & { wall: unknown },
+    _ack: (_outcome: WallOutcome) => void,
+  ) => void
+  [EVENTS.MANAGER.CLOSE_WALL]: (
+    _message: MessageGameId & { wallId?: string },
+    _ack: (_outcome: WallOutcome) => void,
+  ) => void
+  [EVENTS.MANAGER.DISMISS_WALL]: (
+    _message: MessageGameId & { wallId?: string },
+    _ack: (_outcome: WallOutcome) => void,
+  ) => void
+  [EVENTS.MANAGER.WALL_VIEW]: (
+    _message: MessageGameId & { look?: string; spotlight?: boolean },
+    _ack: (_outcome: WallOutcome) => void,
+  ) => void
+  [EVENTS.MANAGER.WALL_REMOVE]: (
+    _message: MessageGameId & { cardId: string },
+    _ack: (_outcome: WallOutcome) => void,
+  ) => void
+  [EVENTS.MANAGER.WALL_PIN]: (
+    _message: MessageGameId & { cardId: string | null },
+    _ack: (_outcome: WallOutcome) => void,
+  ) => void
+  // A wall that closed in this room, as it was left; null when there is none.
+  [EVENTS.MANAGER.WALL_GET]: (
+    _message: MessageGameId & { wallId: string },
+    _ack: (_view: WallHostView | null) => void,
+  ) => void
   [EVENTS.MANAGER.GET_CONFIG]: () => void
   [EVENTS.MANAGER.GLOBAL_BACKGROUND_SET]: (
     _request: {
@@ -286,6 +334,30 @@ export interface ClientToServerEvents {
     _ack: (_outcome: AskOutcome) => void,
   ) => void
   [EVENTS.ASK.SYNC]: (_message: MessageGameId) => void
+  // `group` is a group's index or null; `named` is "Show my name"; `nonce`
+  // is the draft's: the same nonce sent again changes nothing.
+  [EVENTS.WALL.SEND]: (
+    _message: MessageGameId & {
+      wallId: string
+      text: string
+      group: number | null
+      named: boolean
+      nonce: string
+    },
+    _ack: (_outcome: WallSendOutcome) => void,
+  ) => void
+  [EVENTS.WALL.SYNC]: (_message: MessageGameId) => void
+
+  // The walls rooms kept (a manager login).
+  [EVENTS.WALLS.LIST]: (_ack: (_reply: WallsListReply) => void) => void
+  [EVENTS.WALLS.GET]: (
+    _message: { recordId: string },
+    _ack: (_reply: WallRecordReply) => void,
+  ) => void
+  [EVENTS.WALLS.DELETE]: (
+    _message: { recordId: string },
+    _ack: (_outcome: WallDeleteOutcome) => void,
+  ) => void
 
   // The presenter's inbox (a manager login).
   [EVENTS.ASKS.WATCH]: () => void

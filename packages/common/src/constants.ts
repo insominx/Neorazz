@@ -64,6 +64,15 @@ export const EVENTS = {
     // The game's manager (the presenter's deck frame or host page) opens or
     // closes the room's question box.
     SET_ASK_BOX: "manager:setAskBox",
+    // The idea wall (ADR 0010): the game's manager starts, closes, dismisses
+    // and moderates it, and asks for a closed one's cards to show it again.
+    START_WALL: "manager:startWall",
+    CLOSE_WALL: "manager:closeWall",
+    DISMISS_WALL: "manager:dismissWall",
+    WALL_VIEW: "manager:wallView",
+    WALL_REMOVE: "manager:wallRemove",
+    WALL_PIN: "manager:wallPin",
+    WALL_GET: "manager:wallGet",
   },
   // A poll runs beside the quiz, not as one of its screens: its own state
   // travels on these events and never on `game:status`.
@@ -81,6 +90,21 @@ export const EVENTS = {
     // A phone that has just opened or come back asks whether it can send.
     SYNC: "ask:sync",
     BOX: "ask:box",
+  },
+  // The idea wall beside the quiz. Each screen is told its own view: a phone
+  // its own card (`STATE`), the host page every card (`HOST`).
+  WALL: {
+    STATE: "wall:state",
+    HOST: "wall:host",
+    SEND: "wall:send",
+    // A screen that has just opened asks for the wall as it stands.
+    SYNC: "wall:sync",
+  },
+  // The walls rooms kept, read after class with a manager login.
+  WALLS: {
+    LIST: "walls:list",
+    GET: "walls:get",
+    DELETE: "walls:delete",
   },
   // The presenter's inbox: questions' text and names travel only on these,
   // and only to sockets with a manager login that asked to watch.

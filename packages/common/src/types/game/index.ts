@@ -2,6 +2,7 @@ import type { MEDIA_TYPES } from "@razzia/common/constants"
 import type { AskCount } from "@razzia/common/types/ask"
 import type { PollDone } from "@razzia/common/types/poll"
 import type { VisualsConfig } from "@razzia/common/types/visuals"
+import type { WallDone } from "@razzia/common/types/wall"
 
 export interface Player {
   id: string
@@ -118,6 +119,9 @@ export interface LectureState {
   // the box closes), so a room without asks sends what it always did; absent
   // means none waiting and open. Never a question's text or a name.
   asks?: AskCount
+  // Idea walls that closed in this room, oldest first, at most 50, with their
+  // card counts. Absent until the first one closes. Never a card.
+  wallsDone?: WallDone[]
 }
 
 export type LectureOutcome =
