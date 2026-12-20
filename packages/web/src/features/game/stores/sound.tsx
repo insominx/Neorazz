@@ -88,6 +88,10 @@ interface SoundStore {
   // A poll covers the host's stage: the score holds the quiz's music and cues
   // under it and plays only the poll's own. Not a mute, so Howler is untouched.
   pollStage: boolean
+  // An idea wall covers the host's stage: the quiz's music and cues hold under
+  // it as under a poll. Its own flag, so the poll's shell and the wall's never
+  // undo each other's.
+  wallStage: boolean
 
   bindSurface: (_surface: SoundSurface) => void
   setVolume: (_volume: number) => void
@@ -95,6 +99,7 @@ interface SoundStore {
   setMuted: (_muted: boolean) => void
   setSuppressed: (_suppressed: boolean) => void
   setPollStage: (_pollStage: boolean) => void
+  setWallStage: (_wallStage: boolean) => void
   unlock: () => void
 }
 
@@ -116,6 +121,7 @@ export const useSoundStore = create<SoundStore>((set, get) => ({
   surface: null,
   suppressed: false,
   pollStage: false,
+  wallStage: false,
 
   bindSurface: (surface) => {
     const state = get()
@@ -171,6 +177,12 @@ export const useSoundStore = create<SoundStore>((set, get) => ({
   setPollStage: (pollStage) => {
     if (get().pollStage !== pollStage) {
       set({ pollStage })
+    }
+  },
+
+  setWallStage: (wallStage) => {
+    if (get().wallStage !== wallStage) {
+      set({ wallStage })
     }
   },
 

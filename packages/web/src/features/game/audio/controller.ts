@@ -114,6 +114,8 @@ export interface SoundState {
    * (and pick back up when it goes), and only the poll's own cues play.
    */
   pollStage?: boolean
+  /** An idea wall covers the stage: the quiz's sound holds as under a poll. */
+  wallStage?: boolean
 }
 
 export interface ControllerDeps {
@@ -218,9 +220,12 @@ export const createScore = (deps: ControllerDeps): Score => {
     )
   }
 
-  // The quiz's own sound: held while a poll covers the stage.
-  const soundOn = (): boolean =>
-    audible() && sound.getState().pollStage !== true
+  // The quiz's own sound: held while a poll or an idea wall covers the stage.
+  const soundOn = (): boolean => {
+    const { pollStage, wallStage } = sound.getState()
+
+    return audible() && pollStage !== true && wallStage !== true
+  }
 
   const webAudio = (): boolean =>
     // `@types/howler` says these are always set, but Howler leaves them null

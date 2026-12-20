@@ -30,5 +30,31 @@
       "notPlayer": "Du bist nicht mehr in dieser Sitzung.",
       "notLecture": "Diese Sitzung hat keine Ideenwand."
     }
+  },
+  "host": {
+    "close": "Wand schließen",
+    "done": "Fertig",
+    "looks": "Ansicht",
+    "remove": "Diese Idee entfernen",
+    "closed_one": "Die Wand ist geschlossen · {{count}} Idee",
+    "closed_other": "Die Wand ist geschlossen · {{count}} Ideen",
+    "outcome": {
+      "notLecture": "Ideenwände brauchen einen Vorlesungsraum.",
+      "notManager": "Nur der Host kann die Wand steuern.",
+      "notFound": "Diese Idee ist nicht mehr an der Wand.",
+      "none": "Nichts zu tun: Die Wand war schon geschlossen.",
+      "invalid": "Das kann die Wand nicht.",
+      "notCurrent": "Diese Wand ist nicht mehr auf dem Bildschirm.",
+      "noAck": "Der Server hat nicht geantwortet. Versuche es noch einmal.",
+      "busy": "Gerade läuft etwas anderes. Versuche es danach noch einmal.",
+      "alreadyRan": "Diese Wand lief in diesem Raum schon.",
+      "full": "Dieser Raum hat so viele Wände durchgeführt, wie er behalten kann."
+    }
+  },
+  "looks": {
+    "feed": "Live-Feed",
+    "constellation": "Sternbild",
+    "columns": "Spalten",
+    "board": "Abflugtafel"
   }
 }

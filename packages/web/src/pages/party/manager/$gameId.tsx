@@ -20,6 +20,8 @@ import {
 } from "@razzia/web/features/game/utils/constants"
 import PollShell from "@razzia/web/features/poll/components/PollShell"
 import { usePollStore } from "@razzia/web/features/poll/stores/poll"
+import WallShell from "@razzia/web/features/wall/components/WallShell"
+import { useWallStore } from "@razzia/web/features/wall/stores/wall"
 import {
   createFileRoute,
   useBlocker,
@@ -118,6 +120,7 @@ const ManagerGamePage = () => {
       visuals: reconnectVisuals,
       lecture,
       poll,
+      wall,
     }) => {
       if (reconnectGameId !== gameIdParam) {
         return
@@ -133,6 +136,8 @@ const ManagerGamePage = () => {
       setLecture(lecture ?? null)
       // A poll showing when the host came back, or none.
       usePollStore.getState().apply(poll ?? null)
+      // An idea wall on the stage when the host came back, or none.
+      useWallStore.getState().applyHost(wall ?? null)
     },
   )
 
@@ -157,6 +162,7 @@ const ManagerGamePage = () => {
     navigate({ to: "/manager/config", replace: true, ignoreBlocker: true })
     reset()
     usePollStore.getState().reset()
+    useWallStore.getState().reset()
     setQuestionStates(null)
     toast.error(t(message), { id: message })
   })
@@ -168,6 +174,7 @@ const ManagerGamePage = () => {
     navigate({ to: "/manager", replace: true, ignoreBlocker: true })
     reset()
     usePollStore.getState().reset()
+    useWallStore.getState().reset()
     setQuestionStates(null)
   })
 
@@ -177,6 +184,7 @@ const ManagerGamePage = () => {
     navigate({ to: "/manager/config", replace: true, ignoreBlocker: true })
     reset()
     usePollStore.getState().reset()
+    useWallStore.getState().reset()
     setQuestionStates(null)
   }
 
@@ -240,34 +248,41 @@ const ManagerGamePage = () => {
   return (
     <>
       <PollShell role="host">
-        <GameWrapper
-          statusName={reviewed ? STATUS.SHOW_RESPONSES : status?.name}
-          backgroundUrl={visuals.backgroundUrl}
-          onNext={status && !reviewed ? handleSkip : undefined}
-          nextActionKey={nextAction}
-          onBack={
-            status?.name === STATUS.SHOW_ROOM && !reviewed
-              ? handleBack
-              : undefined
-          }
-          manager
-        >
-          {CurrentComponent && status && (
-            // Hidden, not unmounted, under a review: its timer and answer count
-            // keep running, and nothing replays when the review ends.
-            <div data-live-screen className={reviewed ? "hidden" : "contents"}>
-              <GameScreenBoundary
-                resetKey={status}
-                onRecover={() =>
-                  socket.emit(EVENTS.MANAGER.RECONNECT, { gameId: gameIdParam })
-                }
+        <WallShell role="host">
+          <GameWrapper
+            statusName={reviewed ? STATUS.SHOW_RESPONSES : status?.name}
+            backgroundUrl={visuals.backgroundUrl}
+            onNext={status && !reviewed ? handleSkip : undefined}
+            nextActionKey={nextAction}
+            onBack={
+              status?.name === STATUS.SHOW_ROOM && !reviewed
+                ? handleBack
+                : undefined
+            }
+            manager
+          >
+            {CurrentComponent && status && (
+              // Hidden, not unmounted, under a review: its timer and answer count
+              // keep running, and nothing replays when the review ends.
+              <div
+                data-live-screen
+                className={reviewed ? "hidden" : "contents"}
               >
-                <CurrentComponent data={status.data as never} />
-              </GameScreenBoundary>
-            </div>
-          )}
-          {reviewed && <Responses key={`review-${review}`} data={reviewed} />}
-        </GameWrapper>
+                <GameScreenBoundary
+                  resetKey={status}
+                  onRecover={() =>
+                    socket.emit(EVENTS.MANAGER.RECONNECT, {
+                      gameId: gameIdParam,
+                    })
+                  }
+                >
+                  <CurrentComponent data={status.data as never} />
+                </GameScreenBoundary>
+              </div>
+            )}
+            {reviewed && <Responses key={`review-${review}`} data={reviewed} />}
+          </GameWrapper>
+        </WallShell>
       </PollShell>
       <ConfirmDialog
         open={exitAsked || blocker.status === "blocked"}
@@ -289,5 +304,6 @@ export const Route = createFileRoute("/party/manager/$gameId")({
     useManagerStore.getState().setGameId(null)
     useManagerStore.getState().clearPresence()
     usePollStore.getState().reset()
+    useWallStore.getState().reset()
   },
 })

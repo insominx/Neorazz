@@ -1,11 +1,26 @@
 import { IS_DECK_EMBED } from "@razzia/web/features/deck/embed"
 import { useManagerStore } from "@razzia/web/features/game/stores/manager"
 import { usePlayerStore } from "@razzia/web/features/game/stores/player"
+import { useSoundStore } from "@razzia/web/features/game/stores/sound"
 import PlayerWallSheet from "@razzia/web/features/wall/components/PlayerWallSheet"
 import { useWallLane } from "@razzia/web/features/wall/hooks/use-wall-lane"
 import { useWallStore } from "@razzia/web/features/wall/stores/wall"
 import clsx from "clsx"
-import type { ReactNode } from "react"
+import { lazy, type ReactNode, Suspense, useEffect } from "react"
+
+// The projector's looks load with the host's wall, never on a phone: one
+// fetch, shared by the early fetch below and the wall itself.
+const importHostWall = () =>
+  import("@razzia/web/features/wall/components/HostWall")
+let hostWallModule: ReturnType<typeof importHostWall> | null = null
+
+const loadHostWall = () => {
+  hostWallModule ??= importHostWall()
+
+  return hostWallModule
+}
+
+const HostWall = lazy(loadHostWall)
 
 interface Props {
   role: "player" | "host"
@@ -20,7 +35,8 @@ interface Props {
  *
  * In a deck's frame the quiz screen under the wall (the lobby, with its PIN,
  * QR code and every player's name) is hidden as well as inert, as under a
- * poll, and stays mounted.
+ * poll, and stays mounted. On the host's screen the quiz's sound holds under
+ * the wall, as under a poll.
  */
 const WallShell = ({ role, children }: Props) => {
   const playerGameId = usePlayerStore((state) => state.gameId)
@@ -44,6 +60,29 @@ const WallShell = ({ role, children }: Props) => {
 
   useWallLane(gameId)
 
+  const holdsQuizSound = role === "host" && showing
+
+  useEffect(() => {
+    useSoundStore.getState().setWallStage(holdsQuizSound)
+  }, [holdsQuizSound])
+
+  useEffect(
+    () => () => {
+      if (role === "host") {
+        useSoundStore.getState().setWallStage(false)
+      }
+    },
+    [role],
+  )
+
+  // A lecture room's host page fetches the looks ahead, so a wall that starts
+  // shows at once.
+  useEffect(() => {
+    if (role === "host" && lecture) {
+      loadHostWall().catch(() => undefined)
+    }
+  }, [role, lecture])
+
   return (
     <>
       <div
@@ -55,6 +94,11 @@ const WallShell = ({ role, children }: Props) => {
       </div>
 
       {role === "player" && <PlayerWallSheet />}
+      {role === "host" && showing && (
+        <Suspense fallback={null}>
+          <HostWall />
+        </Suspense>
+      )}
     </>
   )
 }

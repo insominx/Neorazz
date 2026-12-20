@@ -30,5 +30,31 @@
       "notPlayer": "Ya no estás en esta sesión.",
       "notLecture": "Esta sesión no tiene muro de ideas."
     }
+  },
+  "host": {
+    "close": "Cerrar el muro",
+    "done": "Listo",
+    "looks": "Vista",
+    "remove": "Quitar esta idea",
+    "closed_one": "El muro está cerrado · {{count}} idea",
+    "closed_other": "El muro está cerrado · {{count}} ideas",
+    "outcome": {
+      "notLecture": "Los muros de ideas necesitan una sala de clase.",
+      "notManager": "Solo el anfitrión puede dirigir el muro.",
+      "notFound": "Esa idea ya no está en el muro.",
+      "none": "Nada que hacer: el muro ya estaba cerrado.",
+      "invalid": "El muro no puede hacer eso.",
+      "notCurrent": "Ese muro ya no está en pantalla.",
+      "noAck": "El servidor no respondió. Inténtalo de nuevo.",
+      "busy": "Hay otra cosa en pantalla. Inténtalo cuando termine.",
+      "alreadyRan": "Ese muro ya se usó en esta sala.",
+      "full": "Esta sala ya usó todos los muros que puede guardar."
+    }
+  },
+  "looks": {
+    "feed": "Feed en vivo",
+    "constellation": "Constelación",
+    "columns": "Columnas",
+    "board": "Panel de salidas"
   }
 }

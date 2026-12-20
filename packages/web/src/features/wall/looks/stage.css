@@ -1,0 +1,79 @@
+/* The stage every look draws on (the lab's `.wl-stage`): one 1920 by 1080
+   slide, scaled to fit the screen. It has no sky of its own: it stands on the
+   host page's backdrop, or on the deck's slide when the deck asks for it. */
+
+.wall-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  color: var(--rz-text-primary);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.2;
+  text-align: left;
+}
+
+/* The room's heading: the kicker and the slide's prompt. */
+.wall-stage-heading {
+  position: absolute;
+  left: 110px;
+  top: 70px;
+  right: 110px;
+}
+
+.wall-stage-kicker {
+  margin: 0 0 20px;
+  font: 600 24px/1 var(--font-mono);
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  color: var(--rz-brand);
+}
+
+.wall-stage-prompt {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -1.5px;
+  color: var(--rz-text-primary);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* The prompt's size is found on this still copy: two lines at most, in the
+   lab's width. */
+.wall-stage-measure {
+  position: absolute;
+  left: -4000px;
+  top: 0;
+  width: 1700px;
+  height: 118px;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.wall-stage-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.wall-stage-closed {
+  position: absolute;
+  right: 110px;
+  top: 56px;
+  z-index: 55;
+  margin: 0;
+  padding: 14px 24px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: rgba(10, 14, 22, 0.9);
+  border: 1.5px solid rgba(70, 213, 192, 0.5);
+  color: var(--rz-text-body);
+  font: 600 22px/1 var(--font-mono);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}

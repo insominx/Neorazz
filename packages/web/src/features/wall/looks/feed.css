@@ -1,0 +1,302 @@
+/* Live feed (the lab's v09): each idea one large line, typing itself in at the
+   bottom while older lines move up, shrink a little and dim with age. Closed,
+   every idea rolls past like film credits. `--feed-shift` moves the fades with
+   the heading, which grows with a long prompt. */
+
+.wall-feed {
+  position: absolute;
+  inset: 0;
+  --feed-shift: 0px;
+}
+
+/* The feed fades out under the heading instead of being cut off. */
+.wall-feed-lines {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.6s ease;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent calc(196px + var(--feed-shift)),
+    #000 calc(340px + var(--feed-shift))
+  );
+}
+
+.wall-feed-lines.away {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wall-feed-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.7s ease,
+    visibility 0s linear 0s;
+}
+
+.wall-feed-line.off {
+  visibility: hidden;
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.7s ease,
+    visibility 0s linear 0.7s;
+}
+
+.wall-feed-side {
+  position: absolute;
+  left: 44px;
+  top: 0;
+  width: 252px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The group, in its colour. A slide's label runs to 24 characters: past one
+   line it wraps to a second, right-aligned against the idea. */
+.wall-feed-group {
+  margin-left: auto;
+  font: 600 21px/1.1 var(--font-mono);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-align: right;
+  color: var(--group);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.wall-feed-body {
+  position: absolute;
+  left: 316px;
+  top: 0;
+  width: 1494px;
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.18;
+  color: var(--rz-text-primary);
+  transform-origin: 0 0;
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow-wrap: anywhere;
+}
+
+[data-wall-stage][data-presenter] .wall-feed-body {
+  cursor: pointer;
+}
+
+.wall-feed-char {
+  opacity: 0;
+}
+
+.wall-feed-char.on {
+  opacity: 1;
+}
+
+.wall-feed-name {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 0.72em;
+  color: var(--rz-brand);
+  margin-left: 0.55em;
+  white-space: nowrap;
+  transition: opacity 0.4s ease;
+}
+
+.wall-feed-name.wait {
+  opacity: 0;
+}
+
+.wall-feed-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0.1em;
+  height: 1.02em;
+  margin-top: 0.08em;
+  border-radius: 2px;
+  background: var(--rz-brand);
+  box-shadow: 0 0 14px rgba(70, 213, 192, 0.75);
+  pointer-events: none;
+}
+
+.wall-feed-cursor.blink {
+  animation: wall-feed-blink 0.9s steps(1, end) 3 forwards;
+}
+
+@keyframes wall-feed-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.wall-feed-remove {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 0;
+  display: none;
+  place-items: center;
+  flex: none;
+  background: var(--rz-danger);
+  color: var(--rz-text-primary);
+  font: 700 30px/1 var(--font-display);
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+[data-wall-stage][data-presenter] .wall-feed-remove {
+  display: grid;
+}
+
+.wall-feed-gone {
+  opacity: 0 !important;
+  transition: opacity 0.4s ease !important;
+  pointer-events: none;
+}
+
+.wall-feed-still .wall-feed-line,
+.wall-feed-still .wall-feed-side,
+.wall-feed-still .wall-feed-body,
+.wall-feed-fresh,
+.wall-feed-fresh .wall-feed-side,
+.wall-feed-fresh .wall-feed-body {
+  transition: none !important;
+}
+
+/* A pinned idea: the feed steps back and the idea types itself again, large,
+   in the middle. */
+.wall-feed-focus {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(5, 8, 13, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+[data-wall-stage][data-presenter] .wall-feed-focus {
+  cursor: pointer;
+}
+
+.wall-feed-focus.on {
+  opacity: 1;
+}
+
+.wall-feed-focus-body {
+  position: relative;
+  width: 1500px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--rz-text-primary);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.wall-feed .wall-feed-measure {
+  position: absolute;
+  left: -4000px;
+  top: 0;
+  height: 440px;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.wall-feed-focus-meta {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  min-height: 30px;
+  font: 600 24px/1 var(--font-mono);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.wall-feed-focus-meta .name,
+.wall-feed-credit-meta .name {
+  color: var(--rz-brand);
+}
+
+.wall-feed-focus-meta .group,
+.wall-feed-credit-meta .group {
+  color: var(--group);
+}
+
+/* The credits: every idea from the first, centred, rolling slowly upward on a
+   loop. */
+.wall-feed-credits {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent calc(200px + var(--feed-shift)),
+    #000 calc(330px + var(--feed-shift)),
+    #000 920px,
+    transparent 1060px
+  );
+}
+
+.wall-feed-credits.on {
+  opacity: 1;
+}
+
+.wall-feed-roll {
+  position: absolute;
+  left: 260px;
+  top: 0;
+  width: 1400px;
+}
+
+.wall-feed-copy {
+  padding-bottom: 150px;
+}
+
+.wall-feed-credit {
+  margin: 0 0 48px;
+  text-align: center;
+}
+
+.wall-feed-credit-text {
+  margin: 0;
+  font-size: 42px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--rz-text-primary);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.wall-feed-credit-meta {
+  margin: 12px 0 0;
+  font: 600 22px/1.2 var(--font-mono);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--rz-text-faint);
+}
+
+.wall-feed-reduced * {
+  transition: none !important;
+  animation: none !important;
+}

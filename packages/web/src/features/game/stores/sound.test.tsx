@@ -295,6 +295,21 @@ describe("useSoundStore", () => {
     expect(useSoundStore.getState().pollStage).toBe(false)
   })
 
+  it("holds the quiz for an idea wall on its own flag, without muting Howler", async () => {
+    const useSoundStore = await importStore()
+
+    howler.mute.mockClear()
+    useSoundStore.getState().setWallStage(true)
+    useSoundStore.getState().setPollStage(false)
+
+    expect(useSoundStore.getState().wallStage).toBe(true)
+    expect(howler.mute).not.toHaveBeenCalled()
+
+    useSoundStore.getState().setWallStage(false)
+
+    expect(useSoundStore.getState().wallStage).toBe(false)
+  })
+
   it("unlock resumes the audio context", async () => {
     const useSoundStore = await importStore()
 

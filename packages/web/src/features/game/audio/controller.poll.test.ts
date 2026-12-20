@@ -126,6 +126,31 @@ describe("the score under a poll", () => {
     expect(clock.intervals()).toBe(1)
   })
 
+  it("holds the lobby's bed under an idea wall too, and picks it back up after", () => {
+    const { clock, engine, score, setSound } = setup()
+
+    score.start(LOBBY)
+    setSound({ wallStage: true })
+
+    expect(engine.stop).toHaveBeenLastCalledWith(undefined, POLL_HOLD_FADE_S)
+    expect(clock.intervals()).toBe(0)
+
+    engine.start.mockClear()
+    setSound({ wallStage: false })
+
+    expect(engine.start).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the quiz held while a wall still covers the stage after a poll goes", () => {
+    const { engine, score } = setup({ pollStage: false, wallStage: true })
+
+    score.cue({ cue: "join", index: 0 })
+    score.start(LOBBY)
+
+    expect(engine.cue).not.toHaveBeenCalled()
+    expect(engine.start).not.toHaveBeenCalled()
+  })
+
   it("does not start the quiz's scenes while a poll covers the stage", () => {
     const { engine, score } = setup({ pollStage: true })
 

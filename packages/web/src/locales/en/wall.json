@@ -30,5 +30,31 @@
       "notPlayer": "You are no longer in this session.",
       "notLecture": "This session has no idea wall."
     }
+  },
+  "host": {
+    "close": "Close the wall",
+    "done": "Done",
+    "looks": "Look",
+    "remove": "Remove this idea",
+    "closed_one": "The wall is closed · {{count}} idea",
+    "closed_other": "The wall is closed · {{count}} ideas",
+    "outcome": {
+      "notLecture": "Idea walls need a lecture room.",
+      "notManager": "Only the host can run the wall.",
+      "notFound": "That idea is no longer on the wall.",
+      "none": "Nothing to do: the wall was already closed.",
+      "invalid": "The wall cannot do that.",
+      "notCurrent": "That wall is no longer on the screen.",
+      "noAck": "The server did not answer. Try again.",
+      "busy": "Something else is on the screen. Try again when it is done.",
+      "alreadyRan": "That wall has already run in this room.",
+      "full": "This room has run as many walls as it can keep."
+    }
+  },
+  "looks": {
+    "feed": "Live feed",
+    "constellation": "Constellation",
+    "columns": "Columns",
+    "board": "Departure board"
   }
 }
