@@ -3,6 +3,7 @@ import type { Socket } from "@razzia/common/types/game/socket"
 import type { PollOutcome } from "@razzia/common/types/poll"
 import { inviteCodeValidator } from "@razzia/common/validators/auth"
 import { POLL_SLUG } from "@razzia/common/validators/poll"
+import { isWallId } from "@razzia/common/validators/wall"
 import {
   ackOf,
   fieldsOf,
@@ -49,6 +50,17 @@ const pollTargetOf = (
   const pollId = textOf(fields.pollId)
 
   return pollId !== undefined && POLL_SLUG.test(pollId) ? pollId : null
+}
+
+// The same for an idea wall's close or dismiss.
+const wallTargetOf = (
+  fields: ReturnType<typeof fieldsOf>,
+): string | undefined | null => {
+  if (fields.wallId === undefined) {
+    return undefined
+  }
+
+  return isWallId(fields.wallId) ? fields.wallId : null
 }
 
 export const gameSocketHandlers = ({ io, socket }: SocketContext) => {
@@ -468,6 +480,100 @@ export const gameSocketHandlers = ({ io, socket }: SocketContext) => {
       ackOf(ack)?.(outcome)
     }),
   )
+
+  // The idea wall (ADR 0010). As for a poll, once the room is found its
+  // commands answer through the ack, and the command runs first.
+  socket.on(EVENTS.MANAGER.START_WALL, (message, ack) =>
+    withGame(gameIdOf(message), socket, (game) => {
+      const outcome = game.startWall(socket, fieldsOf(message).wall)
+
+      ackOf(ack)?.(outcome)
+    }),
+  )
+
+  socket.on(EVENTS.MANAGER.CLOSE_WALL, (message, ack) =>
+    withGame(gameIdOf(message), socket, (game) => {
+      const target = wallTargetOf(fieldsOf(message))
+      const outcome =
+        target === null ? "notCurrent" : game.closeWall(socket, target)
+
+      ackOf(ack)?.(outcome)
+    }),
+  )
+
+  socket.on(EVENTS.MANAGER.DISMISS_WALL, (message, ack) =>
+    withGame(gameIdOf(message), socket, (game) => {
+      const target = wallTargetOf(fieldsOf(message))
+      const outcome =
+        target === null ? "notCurrent" : game.dismissWall(socket, target)
+
+      ackOf(ack)?.(outcome)
+    }),
+  )
+
+  socket.on(EVENTS.MANAGER.WALL_VIEW, (message, ack) =>
+    withGame(gameIdOf(message), socket, (game) => {
+      const fields = fieldsOf(message)
+      const outcome = game.setWallView(socket, fields.look, fields.spotlight)
+
+      ackOf(ack)?.(outcome)
+    }),
+  )
+
+  socket.on(EVENTS.MANAGER.WALL_REMOVE, (message, ack) =>
+    withGame(gameIdOf(message), socket, (game) => {
+      const outcome = game.removeWallCard(socket, fieldsOf(message).cardId)
+
+      ackOf(ack)?.(outcome)
+    }),
+  )
+
+  socket.on(EVENTS.MANAGER.WALL_PIN, (message, ack) =>
+    withGame(gameIdOf(message), socket, (game) => {
+      const outcome = game.pinWallCard(socket, fieldsOf(message).cardId)
+
+      ackOf(ack)?.(outcome)
+    }),
+  )
+
+  socket.on(EVENTS.MANAGER.WALL_GET, (message, ack) =>
+    withGame(gameIdOf(message), socket, (game) => {
+      ackOf(ack)?.(game.wallLeftView(socket, fieldsOf(message).wallId))
+    }),
+  )
+
+  // A phone's card. Nothing about it is logged here, whatever the outcome. A
+  // room that is not there answers `notPlayer` through the ack, as an ask
+  // does, so the phone shows its own line and no toast.
+  socket.on(EVENTS.WALL.SEND, (message, ack) => {
+    const fields = fieldsOf(message)
+    const gameId = textOf(fields.gameId)
+    const game = gameId ? registry.getGameById(gameId) : undefined
+    const outcome = game
+      ? game.sendWall(socket, {
+          wallId: fields.wallId,
+          text: fields.text,
+          group: fields.group,
+          named: fields.named,
+          nonce: fields.nonce,
+        })
+      : "notPlayer"
+
+    ackOf(ack)?.(outcome)
+  })
+
+  // A screen that has just opened asks for the wall; a room that is gone
+  // answers `null`, so a phone's stale sheet clears.
+  socket.on(EVENTS.WALL.SYNC, (message) => {
+    const gameId = gameIdOf(message)
+    const game = gameId ? registry.getGameById(gameId) : undefined
+
+    if (game) {
+      game.syncWall(socket)
+    } else {
+      socket.emit(EVENTS.WALL.STATE, null)
+    }
+  })
 
   socket.on(EVENTS.MANAGER.LEAVE, (message) => {
     const gameId = gameIdOf(message)

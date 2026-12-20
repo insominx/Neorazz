@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 // The server's shutdown (a redeploy sends SIGTERM) keeps what each live room
 // still holds: a lecture's played questions, an open poll, and a record of
-// questions for the presenter whose last write failed.
+// questions for the presenter or of idea walls whose last write failed.
 
 const fakeGame = () => ({
   visuals: {},
   saveUnfinishedLecture: vi.fn(),
   settlePoll: vi.fn(),
   settleAsks: vi.fn(),
+  settleWalls: vi.fn(),
 })
 
 const mocks = vi.hoisted(() => ({
@@ -54,7 +55,7 @@ afterEach(() => {
 })
 
 describe("server shutdown", () => {
-  it("settles every room's questions, poll and lecture before it exits", async () => {
+  it("settles every room's questions, walls, poll and lecture before it exits", async () => {
     const listeners = new Map<string, () => void>()
 
     vi.spyOn(process, "on").mockImplementation(((
@@ -84,6 +85,7 @@ describe("server shutdown", () => {
         expect(game.saveUnfinishedLecture).toHaveBeenCalled()
         expect(game.settlePoll).toHaveBeenCalled()
         expect(game.settleAsks).toHaveBeenCalledTimes(1)
+        expect(game.settleWalls).toHaveBeenCalled()
       }
     }
 

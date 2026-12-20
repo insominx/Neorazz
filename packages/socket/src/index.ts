@@ -7,6 +7,7 @@ import { pollsSocketHandlers } from "@razzia/socket/handlers/polls"
 import { quizzSocketHandlers } from "@razzia/socket/handlers/quizz"
 import { resultsSocketHandlers } from "@razzia/socket/handlers/results"
 import type { SocketHandler } from "@razzia/socket/handlers/types"
+import { wallsSocketHandlers } from "@razzia/socket/handlers/walls"
 import { initConfig } from "@razzia/socket/services/config"
 import Registry from "@razzia/socket/services/registry"
 import manager from "@razzia/socket/services/manager"
@@ -96,6 +97,7 @@ const socketHandlers: SocketHandler[] = [
   gameSocketHandlers,
   resultsSocketHandlers,
   asksSocketHandlers,
+  wallsSocketHandlers,
 ]
 
 io.on("connection", (socket) => {
@@ -117,6 +119,7 @@ const shutdown = () => {
     game.saveUnfinishedLecture()
     game.settlePoll()
     game.settleAsks()
+    game.settleWalls()
   })
   registry.cleanup()
   process.exit(0)

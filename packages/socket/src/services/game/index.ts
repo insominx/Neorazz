@@ -26,6 +26,13 @@ import type {
   PollVoteOutcome,
 } from "@razzia/common/types/poll"
 import type { ResolvedVisuals } from "@razzia/common/types/visuals"
+import type {
+  WallHostView,
+  WallOutcome,
+  WallRecord,
+  WallSendOutcome,
+} from "@razzia/common/types/wall"
+import { cleanWallDefinition } from "@razzia/common/validators/wall"
 import { saveAskRecord } from "@razzia/socket/services/ask-store"
 import { saveResult } from "@razzia/socket/services/config"
 import {
@@ -43,8 +50,10 @@ import {
 import { inlinePollOf } from "@razzia/socket/services/game/inline-poll"
 import { PollManager } from "@razzia/socket/services/game/poll-manager"
 import { RoundManager } from "@razzia/socket/services/game/round-manager"
+import { WallManager } from "@razzia/socket/services/game/wall-manager"
 import { getPollById, savePollResult } from "@razzia/socket/services/poll-store"
 import Registry from "@razzia/socket/services/registry"
+import { saveWallRecord } from "@razzia/socket/services/wall-store"
 import { createInviteCode } from "@razzia/socket/utils/game"
 import { logSafe } from "@razzia/socket/utils/safe"
 import { v7 as uuid } from "uuid"
@@ -71,6 +80,9 @@ interface GameOptions {
   // Keeps a lecture room's questions; `false` says it could not. By default
   // it goes to `config/asks/`; tests hand in their own.
   saveAsks?: (_record: AskRecord) => boolean
+  // Keeps a lecture room's idea walls; `false` says it could not. By default
+  // they go to `config/walls/`; tests hand in their own.
+  saveWalls?: (_record: WallRecord) => boolean
 }
 
 interface StatusSnapshot {
@@ -112,6 +124,11 @@ export const selectReconnectStatus = (
 const pollPayload = <T extends object>(snapshot: T | null): { poll?: T } =>
   snapshot ? { poll: snapshot } : {}
 
+// The same for an idea wall: only while one is on the stage.
+const wallPayload = <T extends object>(
+  view: T | null | undefined,
+): { wall?: T } => (view ? { wall: view } : {})
+
 class Game {
   readonly gameId: string
   readonly inviteCode: string
@@ -129,6 +146,8 @@ class Game {
   private readonly poll: PollManager
   // A lecture room's question box; a normal game has none.
   private readonly asks: AskManager | null
+  // A lecture room's idea wall; a normal game has none.
+  private readonly wall: WallManager | null
   private readonly cooldown: CooldownTimer
 
   private lastBroadcastStatus: {
@@ -167,6 +186,7 @@ class Game {
     lecture = false,
     onPollSettled = savePollResult,
     saveAsks = saveAskRecord,
+    saveWalls = saveWallRecord,
   }: GameOptions) {
     const clientId = socket.handshake.auth.clientId as string
 
@@ -232,6 +252,10 @@ class Game {
         })
       : null
 
+    this.wall = lecture
+      ? new WallManager({ gameSubject: quizz.subject, save: saveWalls })
+      : null
+
     // What a resyncing manager gets back while the game is still a lobby.
     this.managerStatus = {
       name: STATUS.SHOW_ROOM,
@@ -290,12 +314,14 @@ class Game {
 
   private lectureState(): LectureState {
     const asks = this.asks?.count()
+    const wallsDone = this.wall?.doneList() ?? []
 
     return {
       inviteCode: this.inviteCode,
       ...this.round.getLectureProgress(),
       ...(this.pollsDone.length ? { pollsDone: [...this.pollsDone] } : {}),
       ...(asks ? { asks } : {}),
+      ...(wallsDone.length ? { wallsDone } : {}),
     }
   }
 
@@ -475,6 +501,7 @@ class Game {
       visuals: this.visuals,
       ...this.lecturePayload(),
       ...pollPayload(this.poll.snapshotForHost()),
+      ...wallPayload(this.wall?.hostView()),
     })
     socket.emit(EVENTS.GAME.TOTAL_PLAYERS, this.playerManager.count())
 
@@ -535,6 +562,7 @@ class Game {
       player: { username: player.username, points: player.points },
       visuals: this.visuals,
       ...pollPayload(this.poll.snapshotForPlayer(clientId)),
+      ...wallPayload(this.wall?.phoneView(clientId)),
     })
     socket.emit(EVENTS.GAME.TOTAL_PLAYERS, this.playerManager.count())
 
@@ -606,7 +634,9 @@ class Game {
     this.saveUnfinishedLecture()
     this.settlePoll()
     this.settleAsks()
+    this.settleWalls()
     this.poll.stop()
+    this.wall?.stop()
     this.round.stop()
     this.io.to(this.gameId).emit(EVENTS.GAME.RESET, message)
     this.io.in(this.gameId).socketsLeave(this.gameId)
@@ -616,10 +646,15 @@ class Game {
     }
   }
 
-  // A poll that is open or showing its result owns the room: no quiz step
-  // starts or advances until the host has dismissed it.
+  // A poll that is open or showing its result, or an idea wall on the stage,
+  // owns the room: no quiz step starts or advances until the host has
+  // dismissed it.
+  private stageTaken(): boolean {
+    return this.poll.isActive() || this.wall?.isActive() === true
+  }
+
   async start(socket: Socket) {
-    if (this.poll.isActive()) {
+    if (this.stageTaken()) {
       return
     }
 
@@ -631,7 +666,7 @@ class Game {
   }
 
   nextRound(socket: Socket) {
-    if (this.poll.isActive()) {
+    if (this.stageTaken()) {
       return
     }
 
@@ -647,7 +682,7 @@ class Game {
   }
 
   showLeaderboard(socket: Socket) {
-    if (this.poll.isActive()) {
+    if (this.stageTaken()) {
       return
     }
 
@@ -655,7 +690,7 @@ class Game {
   }
 
   playQuestion(socket: Socket, index: number): LectureOutcome {
-    if (this.poll.isActive()) {
+    if (this.stageTaken()) {
       return "busy"
     }
 
@@ -671,7 +706,7 @@ class Game {
   }
 
   finish(socket: Socket): LectureOutcome {
-    if (this.poll.isActive()) {
+    if (this.stageTaken()) {
       return "busy"
     }
 
@@ -699,10 +734,25 @@ class Game {
     )
   }
 
-  // A poll may take the room while it rests, and only when no other poll is
-  // showing.
+  // A poll may take the room while it rests, and only when no other poll or
+  // wall is showing.
   private laneIsBusy(): boolean {
-    return this.poll.isActive() || !this.roomAtRest()
+    return this.stageTaken() || !this.roomAtRest()
+  }
+
+  // Something open holds the room: a poll taking votes or a wall taking
+  // cards. A deck's next face may replace what is closed, never what is open.
+  private stageOpen(): boolean {
+    return this.poll.isOpen() || this.wall?.isOpen() === true
+  }
+
+  // A closed wall on the stage gives way to a deck's poll in the same step,
+  // so the room never shows the quiz between the two faces.
+  private clearClosedWall(): void {
+    if (this.wall?.isActive() && !this.wall.isOpen()) {
+      this.wall.dismiss()
+      this.emitWallStage()
+    }
   }
 
   // Starts a stored poll. Any trouble reading it answers `notFound`, so the
@@ -757,7 +807,7 @@ class Game {
       return "invalid"
     }
 
-    if (this.poll.isOpen() || !this.roomAtRest()) {
+    if (this.stageOpen() || !this.roomAtRest()) {
       return "busy"
     }
 
@@ -768,6 +818,8 @@ class Game {
     if (this.pollsDone.length >= MAX_POLLS_DONE) {
       return "full"
     }
+
+    this.clearClosedWall()
 
     return this.markStarted(
       this.poll.start(socket, poll, { replaceClosed: true }),
@@ -805,8 +857,8 @@ class Game {
       return
     }
 
-    // Under a poll the phones stay on the wait; the poll's own screen is up.
-    if (!this.standingsResting || this.poll.isActive()) {
+    // Under a poll or a wall the phones stay on the wait; its own screen is up.
+    if (!this.standingsResting || this.stageTaken()) {
       return
     }
 
@@ -901,9 +953,11 @@ class Game {
       return "notFound"
     }
 
-    if (this.poll.isOpen() || !this.roomAtRest()) {
+    if (this.stageOpen() || !this.roomAtRest()) {
       return "busy"
     }
+
+    this.clearClosedWall()
 
     const outcome = this.poll.reopen(socket, pollId, { replaceClosed: true })
 
@@ -941,6 +995,294 @@ class Game {
   // offers a result that could not be saved once more.
   settlePoll() {
     this.poll.settlePending()
+  }
+
+  // ── The idea wall (ADR 0010) ─────────────────────────────────────────────
+
+  // Only a lecture room has a wall, and only its host runs it.
+  private wallRefusal(socket: Socket): WallOutcome | null {
+    if (!this.wall) {
+      return "notLecture"
+    }
+
+    return this.isManager(socket) ? null : "notManager"
+  }
+
+  // A close or dismiss may name the wall it means (`wallId`). A deck does, so
+  // a late command for a wall it has left cannot touch the next one.
+  private wallTargetRefusal(wallId?: string): WallOutcome | null {
+    if (wallId === undefined) {
+      return null
+    }
+
+    const current = this.wall?.currentId() ?? null
+
+    if (current === null) {
+      return "none"
+    }
+
+    return current === wallId ? null : "notCurrent"
+  }
+
+  // The host page draws every card; no other screen is ever sent this.
+  private emitWallHost(): void {
+    if (this.wall && this._manager.connected) {
+      this.io.to(this._manager.id).emit(EVENTS.WALL.HOST, this.wall.hostView())
+    }
+  }
+
+  // One phone's own view: the prompt, the groups and its own card.
+  private emitWallPhone(clientId: string): void {
+    const player = this.playerManager.findByClientId(clientId)
+
+    if (this.wall && player?.connected) {
+      this.io
+        .to(player.id)
+        .emit(EVENTS.WALL.STATE, this.wall.phoneView(clientId))
+    }
+  }
+
+  // The wall came, closed or left: every screen gets its own view. Nothing
+  // is broadcast, so no phone ever sees another phone's card.
+  private emitWallStage(): void {
+    this.emitWallHost()
+
+    for (const player of this.playerManager.getAll()) {
+      this.emitWallPhone(player.clientId)
+    }
+  }
+
+  /**
+   * Starts a wall sent with the command, as a deck's slide defines it. The
+   * order of the checks is the contract's (ADR 0010). A closed poll's result
+   * or a closed wall on the stage gives way in the same step; anything open
+   * answers `busy`.
+   */
+  startWall(socket: Socket, definition: unknown): WallOutcome {
+    const refusal = this.wallRefusal(socket)
+    const lane = this.wall
+
+    if (refusal || !lane) {
+      return refusal ?? "notLecture"
+    }
+
+    const wall = cleanWallDefinition(definition)
+
+    if (!wall) {
+      return "invalid"
+    }
+
+    if (this.stageOpen() || !this.roomAtRest()) {
+      return "busy"
+    }
+
+    if (lane.hasRun(wall.id)) {
+      return "alreadyRan"
+    }
+
+    if (lane.isFull()) {
+      return "full"
+    }
+
+    if (this.poll.isActive()) {
+      this.poll.dismiss(socket)
+    }
+
+    lane.start(wall)
+    // A wall after the podium closes onto the quiz-over wait, never back onto
+    // a phone's final place.
+    this.restStandings()
+    this.emitWallStage()
+
+    return "accepted"
+  }
+
+  // Phones stop taking cards; the cards stay up. The deck learns of it from
+  // the lecture state (`wallsDone`).
+  closeWall(socket: Socket, wallId?: string): WallOutcome {
+    const refusal = this.wallRefusal(socket) ?? this.wallTargetRefusal(wallId)
+
+    if (refusal || !this.wall) {
+      return refusal ?? "notLecture"
+    }
+
+    const outcome = this.wall.close()
+
+    if (outcome === "accepted") {
+      this.emitWallStage()
+      this.emitLectureState()
+    }
+
+    return outcome
+  }
+
+  // Takes the wall off the stage and gives the room back to the quiz. An open
+  // wall closes first, so it counts as run.
+  dismissWall(socket: Socket, wallId?: string): WallOutcome {
+    const refusal = this.wallRefusal(socket) ?? this.wallTargetRefusal(wallId)
+
+    if (refusal || !this.wall) {
+      return refusal ?? "notLecture"
+    }
+
+    const wasOpen = this.wall.isOpen()
+    const outcome = this.wall.dismiss()
+
+    if (outcome === "accepted") {
+      this.emitWallStage()
+
+      if (wasOpen) {
+        this.emitLectureState()
+      }
+    }
+
+    return outcome
+  }
+
+  // The look or the spotlight: only the host page draws either.
+  setWallView(socket: Socket, look: unknown, spotlight: unknown): WallOutcome {
+    const refusal = this.wallRefusal(socket)
+
+    if (refusal || !this.wall) {
+      return refusal ?? "notLecture"
+    }
+
+    const outcome = this.wall.setView(look, spotlight)
+
+    if (outcome === "accepted") {
+      this.emitWallHost()
+    }
+
+    return outcome
+  }
+
+  // A removed card leaves the projector and the record at once, and its
+  // author's phone says so.
+  removeWallCard(socket: Socket, cardId: unknown): WallOutcome {
+    const refusal = this.wallRefusal(socket)
+
+    if (refusal || !this.wall) {
+      return refusal ?? "notLecture"
+    }
+
+    const wasClosed = this.wall.isActive() && !this.wall.isOpen()
+    const { outcome, authorClientId } = this.wall.remove(cardId)
+
+    if (outcome === "accepted") {
+      this.emitWallHost()
+
+      if (authorClientId !== undefined) {
+        this.emitWallPhone(authorClientId)
+      }
+
+      // A closed wall's count is in the lecture state.
+      if (wasClosed) {
+        this.emitLectureState()
+      }
+    }
+
+    return outcome
+  }
+
+  pinWallCard(socket: Socket, cardId: unknown): WallOutcome {
+    const refusal = this.wallRefusal(socket)
+
+    if (refusal || !this.wall) {
+      return refusal ?? "notLecture"
+    }
+
+    const outcome = this.wall.pin(cardId)
+
+    if (outcome === "accepted") {
+      this.emitWallHost()
+    }
+
+    return outcome
+  }
+
+  // A wall that closed in this room, as it was left, for the host page to
+  // show again. Null for anyone but the room's host, or any other id.
+  wallLeftView(socket: Socket, wallId: unknown): WallHostView | null {
+    if (!this.wall || !this.isManager(socket) || typeof wallId !== "string") {
+      return null
+    }
+
+    return this.wall.leftView(wallId)
+  }
+
+  // A phone's card. Nothing about it is logged, whatever the outcome.
+  sendWall(
+    socket: Socket,
+    message: {
+      wallId: unknown
+      text: unknown
+      group: unknown
+      named: unknown
+      nonce: unknown
+    },
+  ): WallSendOutcome {
+    if (!this.wall) {
+      return "notLecture"
+    }
+
+    const player = this.playerManager.findById(socket.id)
+
+    if (!player) {
+      return "notPlayer"
+    }
+
+    const { outcome, changed } = this.wall.send(
+      { clientId: player.clientId, username: player.username },
+      message,
+    )
+
+    if (changed) {
+      this.emitWallHost()
+    }
+
+    // The phone catches up with what it was told: its card, or the wall
+    // closed, or its card taken down.
+    if (
+      outcome === "accepted" ||
+      outcome === "closed" ||
+      outcome === "removed"
+    ) {
+      socket.emit(EVENTS.WALL.STATE, this.wall.phoneView(player.clientId))
+    }
+
+    return outcome
+  }
+
+  // A screen that has just opened (a phone arriving after the wall started, a
+  // host page) has no other way to learn of it. Anyone who is neither the
+  // host nor a player is told `null`.
+  syncWall(socket: Socket): void {
+    if (this.isManager(socket)) {
+      socket.emit(EVENTS.WALL.HOST, this.wall?.hostView() ?? null)
+
+      return
+    }
+
+    const player = this.playerManager.findById(socket.id)
+
+    socket.emit(
+      EVENTS.WALL.STATE,
+      this.wall && player ? this.wall.phoneView(player.clientId) : null,
+    )
+  }
+
+  // Offers a record that could not be kept once more: at the room's close,
+  // and when the server shuts down.
+  settleWalls() {
+    this.wall?.settle()
+  }
+
+  wallRecordId(): string | null {
+    return this.wall?.recordId() ?? null
+  }
+
+  getWallRecord(): WallRecord | null {
+    return this.wall?.getRecord() ?? null
   }
 
   // ── Questions for the presenter (asks) ───────────────────────────────────

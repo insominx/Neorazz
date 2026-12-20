@@ -349,7 +349,10 @@ export interface ClientToServerEvents {
   [EVENTS.WALL.SYNC]: (_message: MessageGameId) => void
 
   // The walls rooms kept (a manager login).
-  [EVENTS.WALLS.LIST]: (_ack: (_reply: WallsListReply) => void) => void
+  [EVENTS.WALLS.LIST]: (
+    _message: Record<string, unknown>,
+    _ack: (_reply: WallsListReply) => void,
+  ) => void
   [EVENTS.WALLS.GET]: (
     _message: { recordId: string },
     _ack: (_reply: WallRecordReply) => void,
