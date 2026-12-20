@@ -62,6 +62,7 @@ describe("buildBridgeState and polls", () => {
       "asks",
       "presenterInbox",
       "pollReopen",
+      "wall",
     ])
     expect(buildBridgeState(inputs({ attached: false })).features).toEqual([
       "poll",
@@ -72,6 +73,7 @@ describe("buildBridgeState and polls", () => {
       "asks",
       "presenterInbox",
       "pollReopen",
+      "wall",
     ])
   })
 

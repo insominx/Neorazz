@@ -81,6 +81,7 @@
         margin-top: 6px;
       }
       input,
+      select,
       textarea {
         width: 100%;
         background: var(--bg);
@@ -181,6 +182,27 @@ Both</textarea
           </div>
         </fieldset>
         <fieldset>
+          <legend>Idea wall</legend>
+          <label for="wall-prompt">Prompt</label>
+          <input
+            id="wall-prompt"
+            value="One thing you would change about this course?"
+          />
+          <label for="wall-groups"
+            >Groups, one per line (none, or two to four)</label
+          >
+          <textarea id="wall-groups" rows="2"></textarea>
+          <label for="wall-look">Look (the host's, from the state)</label>
+          <select id="wall-look"></select>
+          <div class="row">
+            <button data-do="startWall">Start</button>
+            <button data-do="closeWall">Close</button>
+            <button data-do="dismissWall">Dismiss</button>
+            <button data-do="wallLook">Use this look</button>
+            <button data-do="wallSpotlight">Spotlight</button>
+          </div>
+        </fieldset>
+        <fieldset>
           <legend>Frame</legend>
           <div class="row">
             <button data-do="show">Show</button>
@@ -232,7 +254,19 @@ Both</textarea
           }
         })
 
+        // The looks this host draws, as the wall's look picker.
+        let looks = ""
+
         quiz.on("status", (state) => {
+          const list = state.wallLooks || []
+
+          if (list.join() !== looks) {
+            looks = list.join()
+            $("wall-look").replaceChildren(
+              ...list.map((look) => new Option(look, look)),
+            )
+          }
+
           $("pin").textContent = state.inviteCode || "—"
           const shown = {
             connected: state.connected,
@@ -245,6 +279,7 @@ Both</textarea
             players: state.players,
             finished: state.finished,
             poll: state.poll,
+            wall: state.wall,
             visible: state.visible,
           }
           $("state").textContent = JSON.stringify(shown, null, 2)
@@ -274,6 +309,26 @@ Both</textarea
             }),
           closePoll: () => quiz.closePoll(),
           dismissPoll: () => quiz.dismissPoll(),
+          startWall: () => {
+            const groups = $("wall-groups")
+              .value.split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean)
+
+            quiz.startWall({
+              wall: {
+                id: "wall-" + Date.now(),
+                prompt: $("wall-prompt").value,
+                look: $("wall-look").value,
+                ...(groups.length ? { groups } : {}),
+              },
+            })
+          },
+          closeWall: () => quiz.closeWall(),
+          dismissWall: () => quiz.dismissWall(),
+          wallLook: () => quiz.wallView({ look: $("wall-look").value }),
+          wallSpotlight: () =>
+            quiz.wallView({ spotlight: !quiz.state?.wall?.spotlight }),
           show: () => quiz.visibility({ visible: true }),
           hide: () => quiz.visibility({ visible: false }),
           slide: () => quiz.backdrop({ mode: "slide" }),

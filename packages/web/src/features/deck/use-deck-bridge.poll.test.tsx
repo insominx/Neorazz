@@ -207,6 +207,7 @@ describe("useDeckBridge and polls", () => {
         "asks",
         "presenterInbox",
         "pollReopen",
+        "wall",
       ],
       poll: null,
       pollsDone: [],

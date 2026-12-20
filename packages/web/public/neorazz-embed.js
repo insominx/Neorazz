@@ -84,6 +84,11 @@
     "reopenPoll",
     "reviewPoll",
     "askBox",
+    "startWall",
+    "closeWall",
+    "dismissWall",
+    "wallView",
+    "reviewWall",
   ]
 
   // Settings the host page keeps only in memory. A reload of the frame (a

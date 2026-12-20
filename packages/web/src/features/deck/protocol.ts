@@ -1,5 +1,6 @@
 import type { Status } from "@razzia/common/types/game/status"
 import type { AskRoomView } from "@razzia/common/types/ask"
+import type { WallLook, WallPhase } from "@razzia/common/types/wall"
 
 import { z } from "zod"
 
@@ -31,6 +32,11 @@ const envelope = {
 
 const pollTarget = {
   pollId: z.string().max(64).optional(),
+  gameId: z.string().max(200).optional(),
+}
+
+const wallTarget = {
+  wallId: z.string().max(64).optional(),
   gameId: z.string().max(200).optional(),
 }
 
@@ -152,6 +158,42 @@ const deckCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("askBox"),
     open: z.boolean(),
   }),
+  // An idea wall typed on the slide (ADR 0010), started in the lobby or
+  // between questions. As for a poll, the server holds the rules and answers
+  // `invalid` to a definition that fails them; an unknown look, or one the
+  // wall cannot take, opens in the first of `wallLooks`. Wall commands are
+  // never queued.
+  z.object({
+    ...envelope,
+    type: z.literal("startWall"),
+    wall: z.object({
+      id: z.string(),
+      prompt: z.string(),
+      look: z.string().optional(),
+      groups: z.array(z.string()).max(20).optional(),
+    }),
+  }),
+  // Phones stop taking answers; the answers stay on the stage. Named as a
+  // poll's close is, so a late one changes nothing (`notCurrent`).
+  z.object({ ...envelope, type: z.literal("closeWall"), ...wallTarget }),
+  // Takes the wall away and gives the room back to the quiz.
+  z.object({ ...envelope, type: z.literal("dismissWall"), ...wallTarget }),
+  // The live switch: the look, the spotlight, or both, at any time without
+  // losing an answer. While a closed wall is shown again (`reviewWall`) it
+  // changes that one, on this page only.
+  z.object({
+    ...envelope,
+    type: z.literal("wallView"),
+    look: z.string().max(64).optional(),
+    spotlight: z.boolean().optional(),
+  }),
+  // Shows a wall that closed in this room again, as it was left, in place of
+  // the stage, or (null) stops. Only this page changes, as with `reviewPoll`.
+  z.object({
+    ...envelope,
+    type: z.literal("reviewWall"),
+    id: z.string().max(64).nullable(),
+  }),
 ])
 
 export type DeckCommand = z.infer<typeof deckCommandSchema>
@@ -170,6 +212,11 @@ export type PollCommand = Extract<
   { type: "startPoll" | "closePoll" | "dismissPoll" | "reopenPoll" }
 >
 
+export type WallCommand = Extract<
+  DeckCommand,
+  { type: "startWall" | "closeWall" | "dismissWall" | "wallView" }
+>
+
 export const parseDeckCommand = (data: unknown): DeckCommand | null => {
   const result = deckCommandSchema.safeParse(data)
 
@@ -185,22 +232,34 @@ export const isRoundCommand = (command: DeckCommand): command is RoundCommand =>
 // that is far too long) is dropped by `parseDeckCommand`. The deck still gets an
 // answer, so it can say why nothing opened; other malformed messages stay
 // unanswered, as before.
-export const isPollStart = (data: unknown): boolean => {
+const isStartOf = (data: unknown, type: "startPoll" | "startWall"): boolean => {
   const fields =
     typeof data === "object" ? (data as Record<string, unknown> | null) : null
 
   return (
     (EMBED_SOURCES as readonly unknown[]).includes(fields?.source) &&
     fields?.v === PROTOCOL_VERSION &&
-    fields.type === "startPoll"
+    fields.type === type
   )
 }
+
+export const isPollStart = (data: unknown): boolean =>
+  isStartOf(data, "startPoll")
+
+export const isWallStart = (data: unknown): boolean =>
+  isStartOf(data, "startWall")
 
 export const isPollCommand = (command: DeckCommand): command is PollCommand =>
   command.type === "startPoll" ||
   command.type === "closePoll" ||
   command.type === "dismissPoll" ||
   command.type === "reopenPoll"
+
+export const isWallCommand = (command: DeckCommand): command is WallCommand =>
+  command.type === "startWall" ||
+  command.type === "closeWall" ||
+  command.type === "dismissWall" ||
+  command.type === "wallView"
 
 // What this build can do, so a deck can tell an older Razzia by its absence.
 // A name is listed only once it is built.
@@ -227,6 +286,10 @@ export const FEATURES: readonly string[] = [
   // `pollReopen`: the `reopenPoll` command. A closed deck poll opens again
   // with its votes, and its next close replaces the saved result.
   "pollReopen",
+  // `wall`: the idea wall (ADR 0010): `startWall`, `closeWall`,
+  // `dismissWall`, `wallView` and `reviewWall`, and `BridgeState.wall`,
+  // `wallsDone`, `reviewingWall` and `wallLooks`. Never an answer or a name.
+  "wall",
 ]
 
 // One waiting question, as the presenter's drawer draws it.
@@ -285,6 +348,23 @@ export interface BridgePollDone {
   partial?: boolean
 }
 
+// The idea wall on the stage. A count of answers, never an answer, a name or
+// a group's label.
+export interface BridgeWall {
+  id: string
+  phase: WallPhase
+  look: WallLook
+  spotlight: boolean
+  // Answers on the wall now.
+  cards: number
+}
+
+// A wall that closed in this room, and how many answers it holds.
+export interface BridgeWallDone {
+  id: string
+  cards: number
+}
+
 export interface BridgeState {
   connected: boolean
   loggedIn: boolean | null
@@ -323,6 +403,14 @@ export interface BridgeState {
   // how many new questions (0 to 10, where 10 is "9+") and whether phones can
   // send. Null otherwise. Never a question's text, a name or a record.
   asks: BridgeAsks | null
+  // The idea wall on the stage, or null.
+  wall: BridgeWall | null
+  // Walls that closed in this room, oldest first, at most 50.
+  wallsDone: BridgeWallDone[]
+  // The closed wall shown again (`reviewWall`), or null.
+  reviewingWall: string | null
+  // The looks this host draws, in order; the first is the default.
+  wallLooks: WallLook[]
 }
 
 export interface BridgeAsks {
@@ -339,6 +427,7 @@ export const BRIDGE_ERROR_CODES = [
   "gameExpired",
   "reattachFailed",
   "pollInvalid",
+  "wallInvalid",
   "noAck",
 ] as const
 
@@ -406,10 +495,10 @@ const isTextEntry = (target: EventTarget | null): boolean =>
   (target.isContentEditable || TEXT_ENTRY_TAGS.has(target.tagName))
 
 // A dialog (the kick confirmation) owns the keys while it is open: Escape
-// closes it and Space presses its buttons. The poll frame is a dialog too, but
-// it has no keys of its own and the deck drives it, so it hands them back
-// (`data-deck-keys`); otherwise Q and the forward keys would stop reaching the
-// deck after a click in the frame.
+// closes it and Space presses its buttons. The poll frame (a wall's too) is a
+// dialog, but it has no keys of its own and the deck drives it, so it hands
+// them back (`data-deck-keys`); otherwise Q and the forward keys would stop
+// reaching the deck after a click in the frame.
 const isInDialog = (target: EventTarget | null): boolean => {
   const dialog =
     target instanceof Element

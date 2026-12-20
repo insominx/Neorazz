@@ -2,10 +2,12 @@ import type { LectureState } from "@razzia/common/types/game"
 import { capWaiting } from "@razzia/common/validators/ask"
 import { STATUS, type Status } from "@razzia/common/types/game/status"
 import type { PollSnapshot } from "@razzia/common/types/poll"
+import { WALL_LOOKS, type WallHostView } from "@razzia/common/types/wall"
 import {
   type BridgeAsks,
   type BridgePoll,
   type BridgeState,
+  type BridgeWall,
   FEATURES,
   type RoundCommand,
 } from "@razzia/web/features/deck/protocol"
@@ -41,6 +43,8 @@ export interface RoundView {
   screen: Status | null
   // A poll is open or showing its result.
   pollShowing?: boolean
+  // An idea wall is on the stage, open or closed.
+  wallShowing?: boolean
 }
 
 const ignore = (reason: IgnoreReason): RoundPlan => ({ kind: "ignore", reason })
@@ -50,7 +54,13 @@ const ignore = (reason: IgnoreReason): RoundPlan => ({ kind: "ignore", reason })
 // which only makes sense on the screen in front of the room.
 export const planRoundCommand = (
   command: RoundCommand,
-  { attached, lecture, screen, pollShowing = false }: RoundView,
+  {
+    attached,
+    lecture,
+    screen,
+    pollShowing = false,
+    wallShowing = false,
+  }: RoundView,
 ): RoundPlan => {
   if (!attached || !screen) {
     return command.type === "leaderboard"
@@ -70,10 +80,11 @@ export const planRoundCommand = (
     return ignore("questionLive")
   }
 
-  // A poll owns the room until it is dismissed, and the server ignores every
-  // quiz step meanwhile (`play` and `finish` answer `busy`, the leaderboard
-  // does nothing). Say so, rather than report a step done that did not happen.
-  if (pollShowing) {
+  // A poll or an idea wall owns the room until it is dismissed, and the server
+  // ignores every quiz step meanwhile (`play` and `finish` answer `busy`, the
+  // leaderboard does nothing). Say so, rather than report a step done that did
+  // not happen.
+  if (pollShowing || wallShowing) {
     return ignore("busy")
   }
 
@@ -117,6 +128,10 @@ export interface StateInputs {
   // The closed poll shown again, by id.
   pollReview?: string | null
   sound?: BridgeState["sound"]
+  // The idea wall on the stage, as the wall store holds it.
+  wall?: WallHostView | null
+  // The closed wall shown again, by id.
+  wallReview?: string | null
 }
 
 // What a deck may be told of the poll on the stage: never a name, and counts
@@ -135,6 +150,16 @@ const bridgePollOf = (snapshot: PollSnapshot): BridgePoll => {
       : {}),
   }
 }
+
+// What a deck may be told of the idea wall on the stage: how many answers,
+// never an answer, a name or a group's label.
+const bridgeWallOf = (view: WallHostView): BridgeWall => ({
+  id: view.id,
+  phase: view.phase,
+  look: view.look,
+  spotlight: view.spotlight,
+  cards: view.cards.length,
+})
 
 // What a deck may be told of the room's question box: the two numbers, built
 // field by field, so nothing else the lecture state may carry rides along. A
@@ -169,6 +194,8 @@ export const buildBridgeState = ({
   poll = null,
   pollReview = null,
   sound = { muted: false, volume: 1 },
+  wall = null,
+  wallReview = null,
 }: StateInputs): BridgeState => {
   const screen = attached ? (status?.name ?? null) : null
   const data = (attached ? (status?.data ?? {}) : {}) as ScreenData
@@ -217,5 +244,13 @@ export const buildBridgeState = ({
     sound: { muted: sound.muted, volume: sound.volume },
     // Gated like gameId: the box of the lecture room this page is attached to.
     asks: attached && lecture ? bridgeAsksOf(lecture) : null,
+    // Like the poll: the wall, and the walls that ran, of the game this page
+    // is attached to.
+    wall: attached && wall ? bridgeWallOf(wall) : null,
+    wallsDone: attached
+      ? (lecture?.wallsDone ?? []).map(({ id, cards }) => ({ id, cards }))
+      : [],
+    reviewingWall: attached ? wallReview : null,
+    wallLooks: [...WALL_LOOKS],
   }
 }

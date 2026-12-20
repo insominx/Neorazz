@@ -192,7 +192,7 @@ The `question` fields count from 0 in the quiz file's order.
 | `close`       | `quiz`                                                                 | Closes the room. Nothing opens again until the next `ensureGame`.                                                                                                                                                                                                                                                                 | `result`                                                                                                                            |
 | `play`        | `question`                                                             | Plays that question, once. From the lobby it starts with the countdown.                                                                                                                                                                                                                                                           | `result`; `error` `noPlayers`, `notLectureGame` or `noAck`                                                                          |
 | `leaderboard` | none                                                                   | Shows the standings. Only right after a question's results.                                                                                                                                                                                                                                                                       | `result`                                                                                                                            |
-| `finish`      | none                                                                   | Ends the room on its podium and saves the result. Needs at least one played question, and no poll on screen (`busy`).                                                                                                                                                                                                             | `result`; `error` `noAck`                                                                                                           |
+| `finish`      | none                                                                   | Ends the room on its podium and saves the result. Needs at least one played question, and no poll or wall on screen (`busy`).                                                                                                                                                                                                     | `result`; `error` `noAck`                                                                                                           |
 | `review`      | `question` (or `null`)                                                 | Shows a played question's results again in place of the room's own screen, silently; `null` goes back. Only this page changes, never the room or the phones.                                                                                                                                                                      | none                                                                                                                                |
 | `visibility`  | `visible`                                                              | Tells the host page whether your page is showing it. It stays silent while it is not shown, and counts itself not shown until told. After a room's podium, the phones show their final place only while your page shows the host page; otherwise they wait with "The quiz is over".                                               | none                                                                                                                                |
 | `controls`    | `shown`                                                                | Shows or hides Neorazz's own host buttons (Next, Skip, end the quiz). They start hidden in a frame, since your page drives the room.                                                                                                                                                                                              | none                                                                                                                                |
@@ -203,15 +203,20 @@ The `question` fields count from 0 in the quiz file's order.
 | `dismissPoll` | `pollId`, `gameId` (both optional)                                     | Takes the result away and gives the room back to the quiz.                                                                                                                                                                                                                                                                        | `result`                                                                                                                            |
 | `reopenPoll`  | `pollId`, `gameId` (optional)                                          | Opens a poll that closed in this room again, with the votes it had: in place while its result is on screen, or back onto the screen. Players who left the room since lose their votes. Its next close replaces the result the last one saved.                                                                                     | `result`                                                                                                                            |
 | `reviewPoll`  | `id` (or `null`)                                                       | Shows a poll that closed in this room again, as it was left; `null` stops. Only this page changes.                                                                                                                                                                                                                                | none                                                                                                                                |
+| `startWall`   | `wall`: `{ id, prompt, look?, groups? }`                               | Starts an idea wall in the lobby or between questions. See [Idea walls](#idea-walls).                                                                                                                                                                                                                                             | `result`; `error` `wallInvalid` or `noAck`                                                                                          |
+| `closeWall`   | `wallId`, `gameId` (both optional)                                     | Stops the answers; the ones already in stay on screen. `wallId` is the `id` you started the wall with (also `state.wall.id`); if it or `gameId` does not match, nothing changes (`notCurrent`).                                                                                                                                   | `result`                                                                                                                            |
+| `dismissWall` | `wallId`, `gameId` (both optional)                                     | Takes the wall away and gives the room back to the quiz. An open wall closes first.                                                                                                                                                                                                                                               | `result`                                                                                                                            |
+| `wallView`    | `look` (one of `state.wallLooks`) and `spotlight`, either optional     | Switches the wall's look, or its spotlight, without losing an answer. While `reviewWall` shows a wall, it changes that one, on this page only.                                                                                                                                                                                    | `result`                                                                                                                            |
+| `reviewWall`  | `id` (or `null`)                                                       | Shows a wall that closed in this room again, as it was left; `null` stops. Only this page changes.                                                                                                                                                                                                                                | none; read `state.reviewingWall`; `error` `noAck`                                                                                   |
 | `askBox`      | `open`                                                                 | The room's question box (see [Questions from the room](#questions-from-the-room)). `false` closes it in every room this page hosts until the frame reloads; `true` opens it once and drops that.                                                                                                                                  | none; read `state.asks.open`                                                                                                        |
 | `askOpen`     | `open`                                                                 | Pauses or resumes the question box of this room only.                                                                                                                                                                                                                                                                             | `result`                                                                                                                            |
 | `inbox`       | `open`                                                                 | `true` asks for the room's waiting questions, sent as `inbox` messages until `false`. For the presenter's own screen only.                                                                                                                                                                                                        | `inbox`                                                                                                                             |
 | `markAsk`     | `askId`                                                                | Marks one waiting question as seen.                                                                                                                                                                                                                                                                                               | `result`                                                                                                                            |
 | `markAllAsks` | none                                                                   | Marks every waiting question as seen.                                                                                                                                                                                                                                                                                             | `result`                                                                                                                            |
 
-A command the host page cannot read (an unknown type, a missing field, a field of the wrong type) is ignored without an answer. The one exception is a malformed `startPoll`, which is answered with `error` `pollInvalid`.
+A command the host page cannot read (an unknown type, a missing field, a field of the wrong type) is ignored without an answer. The exceptions are a malformed `startPoll`, answered with `error` `pollInvalid`, and a malformed `startWall`, answered `ignored` (`invalid`) and with `error` `wallInvalid`.
 
-**Commands that arrive early.** A `play` or `finish` sent before the host page is the room's host (while the room opens or comes back) is answered `queued`, then runs when it can. After 10 seconds it is dropped instead (`ignored`, `expired`), and a newer one replaces it (`superseded`). `leaderboard` and the poll commands are never held: they are answered `ignored`, `notAttached`, so your page can decide what to do.
+**Commands that arrive early.** A `play` or `finish` sent before the host page is the room's host (while the room opens or comes back) is answered `queued`, then runs when it can. After 10 seconds it is dropped instead (`ignored`, `expired`), and a newer one replaces it (`superseded`). `leaderboard` and the poll and wall commands are never held: they are answered `ignored`, `notAttached`, so your page can decide what to do.
 
 ### Messages
 
@@ -256,8 +261,12 @@ Answers carry the command's type, not an id. Send one command of a kind at a tim
 | `pollsDone`        | The polls that closed in this room, oldest first (at most 50): `{ id, counts, total, partial? }`, with `counts` in the order of the options. A poll appears here a moment after its close shows in `poll`.                                                                                         |
 | `sound`            | The host's sound setting: `{ muted, volume }`.                                                                                                                                                                                                                                                     |
 | `asks`             | The room's question box: `{ waiting, open }`, where `waiting` is 0 to 10 (10 means "9 or more"), or `null`.                                                                                                                                                                                        |
+| `wall`             | The idea wall on screen: `{ id, phase, look, spotlight, cards }`, or `null`. `phase` is `"open"`, then `"closed"`, and the wall stays here until `dismissWall`. `cards` is how many answers it shows (a number).                                                                                   |
+| `wallsDone`        | The walls that closed in this room, oldest first (at most 50): `{ id, cards }`.                                                                                                                                                                                                                    |
+| `reviewingWall`    | The closed wall a `reviewWall` is showing, or `null`.                                                                                                                                                                                                                                              |
+| `wallLooks`        | The looks this host draws, in order (see [Idea walls](#idea-walls)). The first is the default.                                                                                                                                                                                                     |
 
-The state never holds a player's name next to a choice, or the text of a question someone sent. It does not carry the quiz's own text either: your page knows its questions.
+The state never holds a player's name next to a choice, the text of a question someone sent, or an answer on an idea wall. It does not carry the quiz's own text either: your page knows its questions.
 
 ### Result reasons
 
@@ -265,16 +274,17 @@ An `ignored` result has a `reason`. The common ones:
 
 - `notAttached`: the page is not the host of a room yet (open one with `ensureGame`, or wait for it).
 - `questionLive`: a question is running; wait for its results.
-- `busy`: a poll holds the room; dismiss it first.
+- `busy`: a poll or an idea wall holds the room; dismiss it first.
 - `alreadyPlayed`, `alreadyShown`: that question has run, or the standings are already on screen.
 - `notInResults`: the standings come only right after a question's results.
 - `nothingPlayed`: `finish` needs at least one played question.
 - `finished`: the room has finished; `ensureGame` with `restart` opens a new one.
 - `noPlayers`: nobody has joined yet.
 - `expired`, `superseded`, `closed`: a held command was dropped (too old, replaced by a newer one, or the room closed).
-- `notCurrent`: `closePoll` or `dismissPoll` named a poll or room that is not the current one.
+- `notCurrent`: `closePoll`, `dismissPoll`, `closeWall` or `dismissWall` named a poll, wall or room that is not the current one.
+- `none`: there is no poll or wall on screen to close, dismiss or switch.
 - `notFound`: `reopenPoll` named a poll that has not closed in this room.
-- `invalid`, `alreadyRan`, `full`: a poll that breaks the rules, one that already ran in this room, or a room that has run its maximum number of polls.
+- `invalid`, `alreadyRan`, `full`: a poll or wall that breaks the rules (for `wallView`, a look the wall cannot take), one that already ran in this room, or a room that has run its maximum number of polls or walls.
 
 Other codes can appear (for example `invalidIndex` for a question the quiz does not have). Treat any `ignored` as "this did not happen".
 
@@ -288,22 +298,24 @@ Other codes can appear (for example `invalidIndex` for a question the quiz does 
 | `gameExpired`    | The room is gone (closed, timed out, or the server restarted). The next `ensureGame` opens a new one.              |
 | `reattachFailed` | After a dropped connection, the page could not get its room back within 90 seconds.                                |
 | `pollInvalid`    | A poll definition broke the rules (see [Polls](#polls)) or was not shaped like one.                                |
+| `wallInvalid`    | An idea wall's definition broke the rules (see [Idea walls](#idea-walls)) or was not shaped like one.              |
 | `noAck`          | The server did not answer within 5 seconds.                                                                        |
 
 ### Features
 
 `state.features` lists what the host can do, so a page can tell an older host by what is missing.
 
-| Feature           | Meaning                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------ |
-| `poll`            | Polls: `startPoll`, `closePoll`, `dismissPoll` and `state.poll`.                                 |
-| `pollInline`      | `startPoll` takes the poll's definition in the command, with nothing stored on the server first. |
-| `pollReview`      | `reviewPoll`, `closePoll` and `dismissPoll` that name their poll, and `state.pollsDone`.         |
-| `sound`           | The `sound` command and `state.sound`.                                                           |
-| `pollAfterPodium` | A room still runs polls, and lets newcomers in, after its podium.                                |
-| `asks`            | The question box: `askBox` and `state.asks`.                                                     |
-| `presenterInbox`  | The presenter's inbox: `inbox`, `markAsk`, `markAllAsks`, `askOpen` and the `inbox` message.     |
-| `pollReopen`      | `reopenPoll`: a closed poll opens again with its votes.                                          |
+| Feature           | Meaning                                                                                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `poll`            | Polls: `startPoll`, `closePoll`, `dismissPoll` and `state.poll`.                                                                                                 |
+| `pollInline`      | `startPoll` takes the poll's definition in the command, with nothing stored on the server first.                                                                 |
+| `pollReview`      | `reviewPoll`, `closePoll` and `dismissPoll` that name their poll, and `state.pollsDone`.                                                                         |
+| `sound`           | The `sound` command and `state.sound`.                                                                                                                           |
+| `pollAfterPodium` | A room still runs polls, and lets newcomers in, after its podium.                                                                                                |
+| `asks`            | The question box: `askBox` and `state.asks`.                                                                                                                     |
+| `presenterInbox`  | The presenter's inbox: `inbox`, `markAsk`, `markAllAsks`, `askOpen` and the `inbox` message.                                                                     |
+| `pollReopen`      | `reopenPoll`: a closed poll opens again with its votes.                                                                                                          |
+| `wall`            | Idea walls: `startWall`, `closeWall`, `dismissWall`, `wallView`, `reviewWall`, and `state.wall`, `state.wallsDone`, `state.reviewingWall` and `state.wallLooks`. |
 
 ### Keys
 
@@ -320,6 +332,21 @@ A poll is defined in the command, so its question can be the text already on you
 - `live` (default `false`): shows the counts as the votes arrive, instead of only after the close.
 
 A poll can start in the lobby or between questions, not while a question runs. It holds the room until `dismissPoll`.
+
+## Idea walls
+
+An idea wall puts one open question to the room, typed on your slide, and shows the answers on the screen as they arrive ([ADR 0010](adr/0010-the-idea-wall.md)). Players answer on their phones, which never show the wall.
+
+- `id`: your name for the wall, with the same rules as a poll's. A wall runs once per room: starting the same `id` again after it closed is answered `alreadyRan`, and `reviewWall` shows it again instead.
+- `prompt`: up to 280 characters.
+- `look` (optional): how the screen draws the answers, one of `state.wallLooks`: `feed` (each answer typed onto a running list; the default), `constellation` (answers as stars), `columns` (a column for each group; only with groups) and `board` (a departure board). A look this host does not draw, or `columns` without groups, opens in the default.
+- `groups` (optional): none, or two to four labels of up to 24 characters that players can file their answer under. Each group takes an answer colour, in order.
+
+Each phone sends one answer of up to 60 characters, and can change it until the wall closes. A player's name shows next to their answer unless they turn that off on their phone. The server keeps each room's walls, with their answers and names, for the presenter to read afterwards; the state only ever carries counts.
+
+A wall can start in the lobby or between questions, not while a question runs or a poll is open. A poll's result still on screen gives way to it. The wall holds the room until `dismissWall`; `closeWall` stops the answers and leaves them on screen.
+
+`wallView` switches the look, or turns the spotlight on or off, at any time without losing an answer. While the spotlight is on, each new answer fills the screen for a moment before it takes its place. With Neorazz's own controls shown (`controls`), the presenter can also switch the look there, take an answer down, or enlarge one by clicking it.
 
 ## Questions from the room
 
@@ -343,7 +370,7 @@ The `inbox` message carries the questions' text, and the sender's name when they
 - **`quizNotFound`.** The id is the quiz file's name without `.json`, as it is on the host.
 - **`noPlayers`.** Nobody has joined. Players join at the host's address with the PIN in `state.inviteCode`.
 - **Phones cannot reach the host.** On a phone, `localhost` means the phone itself. Give players an address they can reach: the host's public address, or your computer's network address (for example `http://192.168.1.20:3000`). The frame on your page can keep using `localhost`.
-- **`ignored` with `questionLive` or `busy`.** A question or a poll holds the room. Wait for the question's results, or dismiss the poll.
+- **`ignored` with `questionLive` or `busy`.** A question, a poll or an idea wall holds the room. Wait for the question's results, or dismiss the poll or the wall.
 - **No sound.** Browsers play sound only after someone has clicked or pressed a key on the page. Check also that your page sent `visibility({ visible: true })` (the client does unless you mounted with `visible: false`), and `state.sound`.
 - **A clear backdrop is not clear.** The frame needs `color-scheme: dark` and a transparent background. The client sets both; a custom frame must set them too.
 

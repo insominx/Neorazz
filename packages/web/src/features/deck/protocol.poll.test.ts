@@ -100,6 +100,7 @@ describe("the poll commands", () => {
       "asks",
       "presenterInbox",
       "pollReopen",
+      "wall",
     ])
   })
 })

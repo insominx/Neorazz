@@ -3,6 +3,8 @@ import type { AskRoomView } from "@razzia/common/types/ask"
 import type { LectureOutcome } from "@razzia/common/types/game"
 import { STATUS } from "@razzia/common/types/game/status"
 import type { PollOutcome } from "@razzia/common/types/poll"
+import type { WallHostView, WallOutcome } from "@razzia/common/types/wall"
+import { isWallLook, wallLookFits } from "@razzia/common/validators/wall"
 import { applyBackdrop } from "@razzia/web/features/deck/backdrop"
 import { isAllowedDeckOrigin } from "@razzia/web/features/deck/embed"
 import {
@@ -22,12 +24,15 @@ import {
   type DeckCommand,
   isPollCommand,
   isPollStart,
+  isWallCommand,
+  isWallStart,
   parseDeckCommand,
   type PollCommand,
   PROTOCOL_VERSION,
   type RoundCommand,
   toBridgeInbox,
   toForwardedKey,
+  type WallCommand,
 } from "@razzia/web/features/deck/protocol"
 import {
   useEvent,
@@ -36,6 +41,7 @@ import {
 import { useManagerStore } from "@razzia/web/features/game/stores/manager"
 import { useSoundStore } from "@razzia/web/features/game/stores/sound"
 import { usePollStore } from "@razzia/web/features/poll/stores/poll"
+import { useWallStore } from "@razzia/web/features/wall/stores/wall"
 import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { useCallback, useEffect, useRef, useState } from "react"
 
@@ -51,7 +57,9 @@ const QUEUE_FOR_MS = 10_000
 
 // The sound is off whenever the deck cannot be seeing this page, and while a
 // review is up. A poll is not silent: the poll lane holds the lobby's music bed
-// and join chimes under it (`pollStage`) and plays only its own arrivals.
+// and join chimes under it (`pollStage`) and plays only its own arrivals. Nor
+// is an idea wall, which holds them the same way (`wallStage`) and has no
+// sound of its own.
 const isSilent = (visible: boolean, review: number | null): boolean =>
   !visible || review !== null
 
@@ -62,6 +70,12 @@ const GAME_PATH = /^\/party\/manager\/([^/]+)$/
 interface EnsureRequest {
   quiz: string
   restart?: "ifFinished" | "always"
+}
+
+// The fields of `wallView`, either one alone.
+interface WallViewFields {
+  look?: string
+  spotlight?: boolean
 }
 
 // End quiz or Restart quiz, waiting for this connection to be the game's
@@ -94,6 +108,9 @@ export const useDeckBridge = () => {
   const poll = usePollStore((store) => store.snapshot)
   const pollReview = usePollStore((store) => store.review)
   const pollShowing = poll !== null
+  const wall = useWallStore((store) => store.host)
+  const wallReview = useWallStore((store) => store.review)
+  const wallShowing = wall !== null
   const soundMuted = useSoundStore((store) => store.muted)
   const soundVolume = useSoundStore((store) => store.volume)
 
@@ -134,6 +151,9 @@ export const useDeckBridge = () => {
   // and the record they belong to, for Got it.
   const inboxWanted = useRef(false)
   const inboxRecordId = useRef<string | null>(null)
+  // The closed wall the deck last asked to see again (`reviewWall`): an
+  // answer for any other one comes too late.
+  const wallReviewWanted = useRef<string | null>(null)
 
   const state = buildBridgeState({
     connected: isConnected,
@@ -156,6 +176,8 @@ export const useDeckBridge = () => {
     poll,
     pollReview: pollReview?.id ?? null,
     sound: { muted: soundMuted, volume: soundVolume },
+    wall,
+    wallReview: wallReview?.id ?? null,
   })
   const stateRef = useRef(state)
 
@@ -456,6 +478,139 @@ export const useDeckBridge = () => {
     }
   }
 
+  const reportWallOutcome = (
+    command: WallCommand,
+    error: Error | null,
+    outcome?: WallOutcome,
+  ) => {
+    if (error || !outcome) {
+      post({ type: "error", code: "noAck", command: command.type })
+
+      return
+    }
+
+    post({
+      type: "result",
+      command: command.type,
+      outcome: outcome === "accepted" ? "accepted" : "ignored",
+      ...(outcome === "accepted" ? {} : { reason: outcome }),
+    })
+
+    if (outcome === "invalid" && command.type === "startWall") {
+      post({ type: "error", code: "wallInvalid", command: command.type })
+    }
+  }
+
+  // A closed wall shown again changes its look here only: the room, its
+  // stage and the phones stay as they are.
+  const viewWallShown = (
+    shown: WallHostView,
+    { look = shown.look, spotlight = shown.spotlight }: WallViewFields,
+  ) => {
+    if (!isWallLook(look) || !wallLookFits(look, shown.groups.length)) {
+      post({
+        type: "result",
+        command: "wallView",
+        outcome: "ignored",
+        reason: "invalid",
+      })
+
+      return
+    }
+
+    useWallStore.getState().setReview({ ...shown, look, spotlight })
+    post({ type: "result", command: "wallView", outcome: "accepted" })
+  }
+
+  // Wall commands are never queued, as a poll's are not: a start that ran
+  // late would ask the room on whatever slide the deck has moved on to.
+  const runWall = (command: WallCommand) => {
+    if (!attached || !gameId) {
+      post({
+        type: "result",
+        command: command.type,
+        outcome: "ignored",
+        reason: "notAttached",
+      })
+
+      return
+    }
+
+    if (!lecture) {
+      post({
+        type: "result",
+        command: command.type,
+        outcome: "ignored",
+        reason: "notLecture",
+      })
+
+      return
+    }
+
+    const answer = (error: Error | null, outcome?: WallOutcome) => {
+      reportWallOutcome(command, error, outcome)
+    }
+    const send = socket.timeout(ACK_TIMEOUT_MS)
+
+    if (command.type === "startWall") {
+      send.emit(
+        EVENTS.MANAGER.START_WALL,
+        { gameId, wall: command.wall },
+        answer,
+      )
+
+      return
+    }
+
+    if (command.type === "wallView") {
+      const shown = useWallStore.getState().review
+
+      if (shown) {
+        viewWallShown(shown, command)
+
+        return
+      }
+
+      send.emit(
+        EVENTS.MANAGER.WALL_VIEW,
+        {
+          gameId,
+          ...(command.look === undefined ? {} : { look: command.look }),
+          ...(command.spotlight === undefined
+            ? {}
+            : { spotlight: command.spotlight }),
+        },
+        answer,
+      )
+
+      return
+    }
+
+    // A deck's close or dismiss for a game this page no longer hosts (a
+    // Restart since) changes nothing.
+    if (command.gameId !== undefined && command.gameId !== gameId) {
+      post({
+        type: "result",
+        command: command.type,
+        outcome: "ignored",
+        reason: "notCurrent",
+      })
+
+      return
+    }
+
+    const target = {
+      gameId,
+      ...(command.wallId === undefined ? {} : { wallId: command.wallId }),
+    }
+
+    if (command.type === "closeWall") {
+      send.emit(EVENTS.MANAGER.CLOSE_WALL, target, answer)
+    } else {
+      send.emit(EVENTS.MANAGER.DISMISS_WALL, target, answer)
+    }
+  }
+
   // Sets the room's question box, fire and forget: the deck is never sent a
   // reply, and reads the result in `asks.open`.
   const sendAskBox = (target: string, open: boolean) => {
@@ -493,12 +648,60 @@ export const useDeckBridge = () => {
     usePollStore.getState().setReview(done ?? null)
   }
 
+  // Only a wall that closed in the game this page hosts can be shown again.
+  // Its answers stay on the server, so they are fetched; the last wall asked
+  // for wins, whatever order the answers come back in. The one already shown
+  // stays as it is, in whatever look the deck gave it.
+  const showWallAgain = (id: string | null) => {
+    wallReviewWanted.current = id
+
+    const store = useWallStore.getState()
+    const done =
+      id !== null &&
+      attached &&
+      (lecture?.wallsDone ?? []).some((entry) => entry.id === id)
+
+    if (!done || !gameId) {
+      store.setReview(null)
+
+      return
+    }
+
+    if (store.review?.id === id) {
+      return
+    }
+
+    socket
+      .timeout(ACK_TIMEOUT_MS)
+      .emit(
+        EVENTS.MANAGER.WALL_GET,
+        { gameId, wallId: id },
+        (error: Error | null, view?: WallHostView | null) => {
+          if (
+            wallReviewWanted.current !== id ||
+            stateRef.current.gameId !== gameId
+          ) {
+            return
+          }
+
+          if (error) {
+            post({ type: "error", code: "noAck", command: "reviewWall" })
+          }
+
+          useWallStore
+            .getState()
+            .setReview(!error && view?.id === id ? view : null)
+        },
+      )
+  }
+
   const runRound = (command: RoundCommand) => {
     const plan = planRoundCommand(command, {
       attached,
       lecture,
       screen: status?.name ?? null,
       pollShowing,
+      wallShowing,
     })
 
     if (plan.kind === "queue") {
@@ -713,6 +916,12 @@ export const useDeckBridge = () => {
       return
     }
 
+    if (command.type === "reviewWall") {
+      showWallAgain(command.id)
+
+      return
+    }
+
     if (command.type === "inbox") {
       inboxWanted.current = command.open
       inboxRecordId.current = null
@@ -780,6 +989,12 @@ export const useDeckBridge = () => {
       return
     }
 
+    if (isWallCommand(command)) {
+      runWall(command)
+
+      return
+    }
+
     runRound(command)
   }
 
@@ -810,6 +1025,21 @@ export const useDeckBridge = () => {
           { type: "error", code: "pollInvalid", command: "startPoll" },
           event.origin,
         )
+      } else if (isWallStart(event.data)) {
+        // As a start that fails the rules is (ADR 0010).
+        post(
+          {
+            type: "result",
+            command: "startWall",
+            outcome: "ignored",
+            reason: "invalid",
+          },
+          event.origin,
+        )
+        post(
+          { type: "error", code: "wallInvalid", command: "startWall" },
+          event.origin,
+        )
       }
     }
 
@@ -838,12 +1068,18 @@ export const useDeckBridge = () => {
 
   // After a lecture's podium the phones show their final place only while the
   // deck shows this page on its standings face (not while reviewing an earlier
-  // question or poll, or while a post-podium poll is up): moving on sends them
-  // to the quiz-over wait, coming back shows their place again (CST-426 task 0170).
-  // Sent on each change, and again for a room this page attaches to.
+  // question, poll or wall, or while a post-podium poll or wall is up): moving
+  // on sends them to the quiz-over wait, coming back shows their place again
+  // (CST-426 task 0170). Sent on each change, and again for a room this page
+  // attaches to.
   const lectureFinished = lecture?.finished === true
   const standingsShown =
-    visible && review === null && !pollShowing && pollReview === null
+    visible &&
+    review === null &&
+    !pollShowing &&
+    pollReview === null &&
+    !wallShowing &&
+    wallReview === null
   const standingsSent = useRef<string | null>(null)
 
   useEffect(() => {
@@ -881,6 +1117,22 @@ export const useDeckBridge = () => {
       usePollStore.getState().setReview(null)
     }
   }, [attached, gameId, lecture, pollReview])
+
+  // Likewise a wall shown again.
+  useEffect(() => {
+    if (!wallReview) {
+      return
+    }
+
+    const stillDone =
+      attached &&
+      (lecture?.wallsDone ?? []).some((entry) => entry.id === wallReview.id)
+
+    if (!stillDone) {
+      wallReviewWanted.current = null
+      useWallStore.getState().setReview(null)
+    }
+  }, [attached, gameId, lecture, wallReview])
 
   useEffect(() => {
     if (isConnected) {
@@ -926,6 +1178,7 @@ export const useDeckBridge = () => {
     setPlayers(0)
     useManagerStore.getState().reset()
     usePollStore.getState().reset()
+    useWallStore.getState().reset()
     setLoggedIn(false)
   })
 
