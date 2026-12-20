@@ -16,6 +16,8 @@ import {
 } from "@razzia/web/features/game/utils/constants"
 import PollShell from "@razzia/web/features/poll/components/PollShell"
 import { usePollStore } from "@razzia/web/features/poll/stores/poll"
+import WallShell from "@razzia/web/features/wall/components/WallShell"
+import { useWallStore } from "@razzia/web/features/wall/stores/wall"
 import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router"
 import { useEffect } from "react"
 import toast from "react-hot-toast"
@@ -65,6 +67,7 @@ const PlayerGamePage = () => {
       currentQuestion,
       visuals: reconnectVisuals,
       poll,
+      wall,
     }) => {
       setGameId(reconnectGameId)
       setVisuals(reconnectVisuals)
@@ -73,6 +76,8 @@ const PlayerGamePage = () => {
       setQuestionStates(currentQuestion)
       // A poll showing when this phone came back, or none.
       usePollStore.getState().apply(poll ?? null)
+      // An idea wall on the stage when this phone came back, or none.
+      useWallStore.getState().applyPhone(wall ?? null)
       // The question box may have changed while it was away: ask again.
       useAskStore.getState().noteReconnect()
     },
@@ -90,6 +95,7 @@ const PlayerGamePage = () => {
     reset()
     usePollStore.getState().reset()
     useAskStore.getState().reset()
+    useWallStore.getState().reset()
     setQuestionStates(null)
     toast.error(t(message), { id: message })
   })
@@ -103,26 +109,28 @@ const PlayerGamePage = () => {
       ? GAME_STATE_COMPONENTS[status.name]
       : null
 
-  // The question fold-out sits beside the poll's shell, never under its inert
-  // wrapper.
+  // The question fold-out sits beside the poll's and the wall's shells, never
+  // under their inert wrappers. A poll and a wall never show together.
   return (
     <>
       <PollShell role="player">
-        <GameWrapper
-          statusName={status?.name}
-          backgroundUrl={visuals.backgroundUrl}
-        >
-          {CurrentComponent && status && (
-            <GameScreenBoundary
-              resetKey={status}
-              onRecover={() =>
-                socket.emit(EVENTS.PLAYER.RECONNECT, { gameId: gameIdParam })
-              }
-            >
-              <CurrentComponent data={status.data as never} />
-            </GameScreenBoundary>
-          )}
-        </GameWrapper>
+        <WallShell role="player">
+          <GameWrapper
+            statusName={status?.name}
+            backgroundUrl={visuals.backgroundUrl}
+          >
+            {CurrentComponent && status && (
+              <GameScreenBoundary
+                resetKey={status}
+                onRecover={() =>
+                  socket.emit(EVENTS.PLAYER.RECONNECT, { gameId: gameIdParam })
+                }
+              >
+                <CurrentComponent data={status.data as never} />
+              </GameScreenBoundary>
+            )}
+          </GameWrapper>
+        </WallShell>
       </PollShell>
       <AskShell />
     </>
@@ -138,6 +146,7 @@ export const Route = createFileRoute("/party/$gameId")({
     usePlayerStore.getState().reset()
     usePollStore.getState().reset()
     useAskStore.getState().reset()
+    useWallStore.getState().reset()
     useQuestionStore.getState().setQuestionStates(null)
   },
 })

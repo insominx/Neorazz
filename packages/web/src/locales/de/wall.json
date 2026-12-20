@@ -1,0 +1,34 @@
+{
+  "label": "Ideenwand",
+  "phone": {
+    "placeholder": "Ein Satz genügt",
+    "groupsLabel": "Wähle eine Gruppe, wenn sie passt (freiwillig)",
+    "named": "Meinen Namen zeigen",
+    "noteNamed": "Es erscheint für alle lesbar auf der Leinwand, mit deinem Namen ({{name}}).",
+    "noteAnonymous": "Es erscheint für alle lesbar auf der Leinwand, ohne deinen Namen.",
+    "send": "An die Wand senden",
+    "sending": "Wird gesendet…",
+    "sendChange": "Änderung senden",
+    "keep": "So lassen",
+    "change": "Ändern",
+    "sent": "Es hängt an der Wand. Du kannst es ändern, bis die Wand schließt.",
+    "anonymous": "Ohne Namen",
+    "closedTitle": "Die Wand ist geschlossen",
+    "closedThanks": "Die Wand ist geschlossen. Danke für deinen Beitrag.",
+    "closedNone": "Die Wand ist geschlossen. Jetzt kommt nichts mehr dazu.",
+    "removedTitle": "Entfernt",
+    "removed": "Die vortragende Person hat deine Idee von der Wand genommen.",
+    "outcome": {
+      "accepted": "Es hängt an der Wand.",
+      "noAck": "Es ist vielleicht nicht angekommen. Erneut senden ist sicher.",
+      "tooFast": "Warte einen Moment und sende es dann erneut.",
+      "tooMany": "So viele Änderungen nimmt diese Wand nicht an.",
+      "full": "Die Wand ist voll.",
+      "invalid": "Eine Idee braucht 1 bis 60 Zeichen.",
+      "closed": "Die Wand ist geschlossen.",
+      "removed": "Die vortragende Person hat deine Idee von der Wand genommen.",
+      "notPlayer": "Du bist nicht mehr in dieser Sitzung.",
+      "notLecture": "Diese Sitzung hat keine Ideenwand."
+    }
+  }
+}

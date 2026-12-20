@@ -1,0 +1,34 @@
+{
+  "label": "Mur d'idées",
+  "phone": {
+    "placeholder": "Une phrase suffit",
+    "groupsLabel": "Choisissez-en une si elle convient (facultatif)",
+    "named": "Afficher mon nom",
+    "noteNamed": "Elle s'affiche à l'écran pour que tout le monde la lise, avec votre nom ({{name}}).",
+    "noteAnonymous": "Elle s'affiche à l'écran pour que tout le monde la lise, sans votre nom.",
+    "send": "Envoyer sur le mur",
+    "sending": "Envoi…",
+    "sendChange": "Envoyer la modification",
+    "keep": "La garder telle quelle",
+    "change": "La modifier",
+    "sent": "Elle est sur le mur. Vous pouvez la modifier jusqu'à la fermeture du mur.",
+    "anonymous": "Sans nom",
+    "closedTitle": "Le mur est fermé",
+    "closedThanks": "Le mur est fermé. Merci pour votre contribution.",
+    "closedNone": "Le mur est fermé. Plus rien n'y est ajouté.",
+    "removedTitle": "Retirée",
+    "removed": "La personne qui présente a retiré votre idée du mur.",
+    "outcome": {
+      "accepted": "Elle est sur le mur.",
+      "noAck": "Elle n'est peut-être pas arrivée. La renvoyer est sans risque.",
+      "tooFast": "Attendez un instant, puis renvoyez-la.",
+      "tooMany": "Ce mur n'accepte pas plus de modifications.",
+      "full": "Le mur est plein.",
+      "invalid": "Une idée compte de 1 à 60 caractères.",
+      "closed": "Le mur est fermé.",
+      "removed": "La personne qui présente a retiré votre idée du mur.",
+      "notPlayer": "Vous n'êtes plus dans cette session.",
+      "notLecture": "Cette session n'a pas de mur d'idées."
+    }
+  }
+}

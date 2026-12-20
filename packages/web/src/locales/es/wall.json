@@ -1,0 +1,34 @@
+{
+  "label": "Muro de ideas",
+  "phone": {
+    "placeholder": "Basta con una frase",
+    "groupsLabel": "Elige una si encaja (opcional)",
+    "named": "Mostrar mi nombre",
+    "noteNamed": "Aparece en la pantalla para que todos lo lean, con tu nombre ({{name}}).",
+    "noteAnonymous": "Aparece en la pantalla para que todos lo lean, sin tu nombre.",
+    "send": "Enviar al muro",
+    "sending": "Enviando…",
+    "sendChange": "Enviar el cambio",
+    "keep": "Dejarla como está",
+    "change": "Cambiarla",
+    "sent": "Ya está en el muro. Puedes cambiarla hasta que se cierre.",
+    "anonymous": "Sin nombre",
+    "closedTitle": "El muro está cerrado",
+    "closedThanks": "El muro está cerrado. Gracias por aportar.",
+    "closedNone": "El muro está cerrado. Ya no se añade nada.",
+    "removedTitle": "Retirada",
+    "removed": "Quien presenta retiró tu idea del muro.",
+    "outcome": {
+      "accepted": "Ya está en el muro.",
+      "noAck": "Puede que no haya llegado. Volver a enviarla es seguro.",
+      "tooFast": "Espera un momento y vuelve a enviarla.",
+      "tooMany": "Este muro no admite más cambios.",
+      "full": "El muro está lleno.",
+      "invalid": "Una idea necesita de 1 a 60 caracteres.",
+      "closed": "El muro está cerrado.",
+      "removed": "Quien presenta retiró tu idea del muro.",
+      "notPlayer": "Ya no estás en esta sesión.",
+      "notLecture": "Esta sesión no tiene muro de ideas."
+    }
+  }
+}

@@ -8,13 +8,14 @@ import {
 } from "@razzia/web/features/game/contexts/socket-context"
 import { usePlayerStore } from "@razzia/web/features/game/stores/player"
 import { usePollStore } from "@razzia/web/features/poll/stores/poll"
+import { useWallStore } from "@razzia/web/features/wall/stores/wall"
 import { useEffect } from "react"
 
 /**
  * Keeps a phone's question button in step with the room. The server tells a
  * phone only whether the box is open; this decides whether the button is
- * offered, and closes the fold-out the moment it is not (a poll or a question
- * arriving over it), keeping the draft.
+ * offered, and closes the fold-out the moment it is not (a poll, an idea wall
+ * or a question arriving over it), keeping the draft.
  *
  * No player payload carries the box, so the phone asks: when its game
  * changes, and each time the server reattaches it (`player:successReconnect`,
@@ -29,6 +30,8 @@ export const useAskLane = (gameId: string | null) => {
   const pollShowing = usePollStore(
     (state) => state.snapshot !== null || state.review !== null,
   )
+  // An idea wall takes the phone's screen as a poll does.
+  const wallShowing = useWallStore((state) => state.phone !== null)
 
   useEvent(EVENTS.ASK.BOX, (next) => {
     useAskStore.getState().setBox(next)
@@ -53,7 +56,7 @@ export const useAskLane = (gameId: string | null) => {
     status: status?.name,
     waitText,
     box,
-    pollShowing,
+    pollShowing: pollShowing || wallShowing,
   })
 
   useEffect(() => {

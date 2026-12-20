@@ -1,0 +1,34 @@
+{
+  "label": "Idea wall",
+  "phone": {
+    "placeholder": "A sentence is plenty",
+    "groupsLabel": "Pick one if it fits (optional)",
+    "named": "Show my name",
+    "noteNamed": "It goes on the screen for everyone to read, with your name ({{name}}).",
+    "noteAnonymous": "It goes on the screen for everyone to read, without your name.",
+    "send": "Send to the wall",
+    "sending": "Sending…",
+    "sendChange": "Send the change",
+    "keep": "Keep it as it is",
+    "change": "Change it",
+    "sent": "It's on the wall. You can change it until the wall closes.",
+    "anonymous": "No name",
+    "closedTitle": "The wall is closed",
+    "closedThanks": "The wall is closed. Thanks for adding to it.",
+    "closedNone": "The wall is closed. Nothing more goes up now.",
+    "removedTitle": "Taken down",
+    "removed": "The presenter took your idea off the wall.",
+    "outcome": {
+      "accepted": "It's on the wall.",
+      "noAck": "It may not have arrived. Sending it again is safe.",
+      "tooFast": "Wait a moment, then send it again.",
+      "tooMany": "That is as many changes as this wall takes.",
+      "full": "The wall is full.",
+      "invalid": "An idea needs 1 to 60 characters.",
+      "closed": "The wall is closed.",
+      "removed": "The presenter took your idea off the wall.",
+      "notPlayer": "You are no longer in this session.",
+      "notLecture": "This session has no idea wall."
+    }
+  }
+}
