@@ -200,9 +200,9 @@ describe("the host's bars across a switch to another poll", () => {
 
     expect(document.querySelector("[data-poll-trail]")).toBeNull()
     expect(document.querySelector("[data-arrival]")).toBeNull()
-    expect(document.querySelector("[data-poll-arrivals]")).not.toHaveTextContent(
-      "Ada",
-    )
+    expect(
+      document.querySelector("[data-poll-arrivals]"),
+    ).not.toHaveTextContent("Ada")
 
     // First vote (seq 1) on the new poll must trigger spotlight + vote chime,
     // not be dropped behind the previous poll's higher seen sequence.

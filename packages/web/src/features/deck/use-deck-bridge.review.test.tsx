@@ -277,7 +277,9 @@ describe("useDeckBridge showing a closed poll again, and naming its targets", ()
       useDeckBridge()
     })
     sendCommand({ type: "hello" })
-    attach(lectureState({ finished: true, pollsDone: [closed("grades", [2, 1])] }))
+    attach(
+      lectureState({ finished: true, pollsDone: [closed("grades", [2, 1])] }),
+    )
     act(() => {
       useManagerStore.getState().setStatus(STATUS.SHOW_RESPONSES, {
         questionNumber: 2,
