@@ -8,7 +8,8 @@ import {
 import ResultModal from "@razzia/web/features/manager/components/ResultModal"
 import { useConfig } from "@razzia/web/features/manager/contexts/config-context"
 import { emitMutation } from "@razzia/web/features/manager/emit-mutation"
-import { Trash2 } from "lucide-react"
+import { isFramed } from "@razzia/web/features/manager/utils/framed"
+import { Lightbulb, Trash2 } from "lucide-react"
 import { useCallback, useState } from "react"
 import toast from "react-hot-toast"
 import { useTranslation } from "react-i18next"
@@ -103,6 +104,20 @@ const ConfigResults = () => {
           </p>
         )}
       </div>
+
+      {/* The idea walls rooms kept: students' words and names. A frame may
+          be on the projector, and a tab opened from it too, so there is no
+          way there from inside one. */}
+      {!isFramed(window) && (
+        <a
+          href="/manager/walls"
+          data-walls-link
+          className="text-text-muted hover:text-text-primary mt-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start text-sm font-semibold"
+        >
+          <Lightbulb aria-hidden className="size-4" />
+          {t("wall:records.title")}
+        </a>
+      )}
 
       {selectedResult && (
         <ResultModal

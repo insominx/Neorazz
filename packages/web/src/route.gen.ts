@@ -14,6 +14,7 @@ import { Route as RehearseIndexRouteImport } from './pages/rehearse/index'
 import { Route as authIndexRouteImport } from './pages/(auth)/index'
 import { Route as RehearseFrameRouteImport } from './pages/rehearse/frame'
 import { Route as PartyGameIdRouteImport } from './pages/party/$gameId'
+import { Route as ManagerWallsRouteImport } from './pages/manager/walls'
 import { Route as ManagerQuestionsRouteImport } from './pages/manager/questions'
 import { Route as ManagerConfigRouteImport } from './pages/manager/config'
 import { Route as DevGalleryRouteImport } from './pages/dev/gallery'
@@ -49,6 +50,11 @@ const RehearseFrameRoute = RehearseFrameRouteImport.update({
 const PartyGameIdRoute = PartyGameIdRouteImport.update({
   id: '/party/$gameId',
   path: '/party/$gameId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManagerWallsRoute = ManagerWallsRouteImport.update({
+  id: '/manager/walls',
+  path: '/manager/walls',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ManagerQuestionsRoute = ManagerQuestionsRouteImport.update({
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/dev/gallery': typeof DevGalleryRoute
   '/manager/config': typeof ManagerConfigRoute
   '/manager/questions': typeof ManagerQuestionsRoute
+  '/manager/walls': typeof ManagerWallsRoute
   '/party/$gameId': typeof PartyGameIdRoute
   '/rehearse/frame': typeof RehearseFrameRoute
   '/': typeof authIndexRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByTo {
   '/dev/gallery': typeof DevGalleryRoute
   '/manager/config': typeof ManagerConfigRoute
   '/manager/questions': typeof ManagerQuestionsRoute
+  '/manager/walls': typeof ManagerWallsRoute
   '/party/$gameId': typeof PartyGameIdRoute
   '/rehearse/frame': typeof RehearseFrameRoute
   '/': typeof authIndexRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/dev/gallery': typeof DevGalleryRoute
   '/manager/config': typeof ManagerConfigRoute
   '/manager/questions': typeof ManagerQuestionsRoute
+  '/manager/walls': typeof ManagerWallsRoute
   '/party/$gameId': typeof PartyGameIdRoute
   '/rehearse/frame': typeof RehearseFrameRoute
   '/(auth)/': typeof authIndexRoute
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/dev/gallery'
     | '/manager/config'
     | '/manager/questions'
+    | '/manager/walls'
     | '/party/$gameId'
     | '/rehearse/frame'
     | '/'
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/dev/gallery'
     | '/manager/config'
     | '/manager/questions'
+    | '/manager/walls'
     | '/party/$gameId'
     | '/rehearse/frame'
     | '/'
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/dev/gallery'
     | '/manager/config'
     | '/manager/questions'
+    | '/manager/walls'
     | '/party/$gameId'
     | '/rehearse/frame'
     | '/(auth)/'
@@ -230,6 +242,7 @@ export interface RootRouteChildren {
   DevGalleryRoute: typeof DevGalleryRoute
   ManagerConfigRoute: typeof ManagerConfigRoute
   ManagerQuestionsRoute: typeof ManagerQuestionsRoute
+  ManagerWallsRoute: typeof ManagerWallsRoute
   PartyGameIdRoute: typeof PartyGameIdRoute
   RehearseFrameRoute: typeof RehearseFrameRoute
   RehearseIndexRoute: typeof RehearseIndexRoute
@@ -271,6 +284,13 @@ declare module '@tanstack/react-router' {
       path: '/party/$gameId'
       fullPath: '/party/$gameId'
       preLoaderRoute: typeof PartyGameIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manager/walls': {
+      id: '/manager/walls'
+      path: '/manager/walls'
+      fullPath: '/manager/walls'
+      preLoaderRoute: typeof ManagerWallsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manager/questions': {
@@ -408,6 +428,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevGalleryRoute: DevGalleryRoute,
   ManagerConfigRoute: ManagerConfigRoute,
   ManagerQuestionsRoute: ManagerQuestionsRoute,
+  ManagerWallsRoute: ManagerWallsRoute,
   PartyGameIdRoute: PartyGameIdRoute,
   RehearseFrameRoute: RehearseFrameRoute,
   RehearseIndexRoute: RehearseIndexRoute,

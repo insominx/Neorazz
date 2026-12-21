@@ -20,6 +20,13 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
 }))
 
+// Whether the page is inside a frame, as the test says.
+const frame = vi.hoisted(() => ({ framed: false }))
+
+vi.mock("@razzia/web/features/manager/utils/framed", () => ({
+  isFramed: () => frame.framed,
+}))
+
 vi.mock("@razzia/web/features/game/contexts/socket-context", () => ({
   useSocket: () => ({
     socket: { emit: mocks.emit, timeout: mocks.timeout },
@@ -153,5 +160,29 @@ describe("ConfigResults delete", () => {
         (button) => !(button as HTMLButtonElement).disabled,
       ),
     ).toBe(true)
+  })
+})
+
+describe("ConfigResults walls link", () => {
+  afterEach(() => {
+    cleanup()
+    frame.framed = false
+  })
+
+  it("leads to the kept idea walls, in the same tab", () => {
+    render(<ConfigResults />)
+
+    const link = screen.getByRole("link", { name: "wall:records.title" })
+
+    expect(link.getAttribute("href")).toBe("/manager/walls")
+    expect(link.hasAttribute("target")).toBe(false)
+  })
+
+  it("is not offered inside a frame, which may be on the projector", () => {
+    frame.framed = true
+
+    render(<ConfigResults />)
+
+    expect(document.querySelector("[data-walls-link]")).toBeNull()
   })
 })

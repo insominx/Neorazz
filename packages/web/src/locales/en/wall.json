@@ -74,5 +74,33 @@
       "waiting_one": "New idea · {{count}} more waiting",
       "waiting_other": "New idea · {{count}} more waiting"
     }
+  },
+  "records": {
+    "title": "Idea walls",
+    "lede": "Every idea on each room's walls, the newest room first.",
+    "framed": "Open this page on its own, not inside another page.",
+    "none": "No walls yet.",
+    "live": "Open now",
+    "liveNote": "This room is still open. You can delete its walls once it ends.",
+    "walls_one": "{{count}} wall",
+    "walls_other": "{{count}} walls",
+    "ideas_one": "{{count}} idea",
+    "ideas_other": "{{count}} ideas",
+    "open": "Show",
+    "hide": "Hide",
+    "refresh": "Refresh",
+    "copy": "Copy",
+    "copyAll": "Copy every wall",
+    "copied": "Copied.",
+    "copyByHand": "This browser would not copy. Select the text and copy it.",
+    "close": "Close",
+    "stillOpen": "still open",
+    "noIdeas": "No ideas.",
+    "delete": "Delete",
+    "deleteTitle": "Delete this room's walls?",
+    "deleteBody": "Every idea on them is removed for good.",
+    "deleted": "Deleted.",
+    "gone": "That room's walls are no longer kept.",
+    "failed": "That did not go through. Try again."
   }
 }

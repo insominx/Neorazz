@@ -74,5 +74,33 @@
       "waiting_one": "Nueva idea · {{count}} más en espera",
       "waiting_other": "Nueva idea · {{count}} más en espera"
     }
+  },
+  "records": {
+    "title": "Muros de ideas",
+    "lede": "Cada idea de los muros de cada sesión, la sesión más reciente primero.",
+    "framed": "Abre esta página sola, no dentro de otra página.",
+    "none": "Aún no hay muros.",
+    "live": "Abierta",
+    "liveNote": "Esta sesión sigue abierta. Podrás eliminar sus muros cuando termine.",
+    "walls_one": "{{count}} muro",
+    "walls_other": "{{count}} muros",
+    "ideas_one": "{{count}} idea",
+    "ideas_other": "{{count}} ideas",
+    "open": "Mostrar",
+    "hide": "Ocultar",
+    "refresh": "Actualizar",
+    "copy": "Copiar",
+    "copyAll": "Copiar todos los muros",
+    "copied": "Copiado.",
+    "copyByHand": "Este navegador no pudo copiar. Selecciona el texto y cópialo.",
+    "close": "Cerrar",
+    "stillOpen": "aún abierto",
+    "noIdeas": "Sin ideas.",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar los muros de esta sesión?",
+    "deleteBody": "Todas sus ideas se eliminan para siempre.",
+    "deleted": "Eliminado.",
+    "gone": "Los muros de esa sesión ya no se guardan.",
+    "failed": "No se pudo hacer. Inténtalo de nuevo."
   }
 }

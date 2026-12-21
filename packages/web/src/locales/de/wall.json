@@ -74,5 +74,33 @@
       "waiting_one": "Neue Idee · {{count}} weitere wartet",
       "waiting_other": "Neue Idee · {{count}} weitere warten"
     }
+  },
+  "records": {
+    "title": "Ideenwände",
+    "lede": "Jede Idee auf den Wänden jeder Sitzung, die neueste Sitzung zuerst.",
+    "framed": "Öffne diese Seite für sich, nicht in einer anderen Seite.",
+    "none": "Noch keine Wände.",
+    "live": "Läuft",
+    "liveNote": "Diese Sitzung läuft noch. Ihre Wände kannst du löschen, sobald sie endet.",
+    "walls_one": "{{count}} Wand",
+    "walls_other": "{{count}} Wände",
+    "ideas_one": "{{count}} Idee",
+    "ideas_other": "{{count}} Ideen",
+    "open": "Zeigen",
+    "hide": "Ausblenden",
+    "refresh": "Aktualisieren",
+    "copy": "Kopieren",
+    "copyAll": "Alle Wände kopieren",
+    "copied": "Kopiert.",
+    "copyByHand": "Dieser Browser kopiert nicht. Markiere den Text und kopiere ihn.",
+    "close": "Schließen",
+    "stillOpen": "noch offen",
+    "noIdeas": "Keine Ideen.",
+    "delete": "Löschen",
+    "deleteTitle": "Die Wände dieser Sitzung löschen?",
+    "deleteBody": "Alle ihre Ideen werden endgültig entfernt.",
+    "deleted": "Gelöscht.",
+    "gone": "Die Wände dieser Sitzung sind nicht mehr gespeichert.",
+    "failed": "Das hat nicht geklappt. Versuch es noch einmal."
   }
 }
