@@ -16,6 +16,7 @@ It began as a fork of [Razzia](https://github.com/Ralex91/Razzia) by Ralex91 and
 - **Embedding**, so a slide deck, a class site or any web app can show the host screen and drive it: open a room, run questions and polls, and set the sound from its own buttons or slides ([guide](docs/embedding.md)).
 - **Polls**, sealed by default, with each vote arriving on the shared screen ([ADR 0004](docs/adr/0004-polls-as-a-room-lane.md)).
 - **A private question box** that the presenter reads from a drawer while the projector shows only a count ([ADR 0006](docs/adr/0006-asks-a-private-question-lane.md), [ADR 0007](docs/adr/0007-presenter-drawer.md)).
+- **Idea walls**: a slide asks one open question, each phone sends a short answer, and the big screen shows the answers in one of four looks that the presenter can switch at any time; each room's walls are kept to read and copy after class ([ADR 0010](docs/adr/0010-the-idea-wall.md)).
 - **A staged show**: a server-clocked answer reveal, a generated score, stage light, and screens spaced for phones through projectors.
 
 Razzia's code is MIT licensed, and so is Neorazz; the original copyright notice is kept in [LICENSE](LICENSE). Inside the code, package names, storage keys and one tag in the embedding protocol still say `razzia`, so existing decks and saved data keep working.
@@ -247,9 +248,41 @@ Keep both folders with `config/game.json` and your quizzes when you copy, back u
 
 An open poll lives in the server's memory, so restarting the server loses it along with any live room: do not deploy during a class. Editing or deleting a poll does not change one that is open or a result already saved. The design is recorded in [ADR 0004](docs/adr/0004-polls-as-a-room-lane.md).
 
+## 💡 Idea walls
+
+An idea wall asks the room one open question ("What did you always want to make for your class?") and shows the answers on the big screen as they arrive. A wall runs in a **lecture room** and is started by a slide deck or another page that embeds Neorazz, so the question is the slide's own text ([Idea walls](docs/embedding.md#idea-walls) in the guide). This version has no way to start a wall without one.
+
+### Running one
+
+1. The slide starts the wall in the lobby, between questions or after the podium. Every phone shows the question, a box for one answer of up to 60 characters, the groups to file it under if the slide named any, and a **Show my name** switch, on at the start.
+2. An answer goes up the moment it is sent, with the student's name unless they turned it off. A student can change their answer until the wall closes; the new one takes the old one's place.
+3. The deck closes the wall: phones stop taking answers, and the answers stay on the screen. Dismissing it gives the room back to the quiz, which carries on where it was.
+
+Phones never show the wall. A phone sees the question, the groups and its own answer.
+
+### Looks and the spotlight
+
+The screen draws the answers in one of four looks: **Live feed** (each answer typed onto a running list), **Constellation** (answers as stars, one constellation for each group), **Columns** (a column for each group, so only with groups) and **Departure board** (a split-flap board that shows each answer's group and time). The slide names the look, and the presenter can switch it at any time without losing an answer, from the deck or from Neorazz's own controls (Q). The **Spotlight**, off at the start, shows each new answer large in the middle of the screen for a moment before it takes its place.
+
+### Groups, names and moderation
+
+- A slide may name two to four groups ("Time", "Skill", "Cost"). Each takes an answer colour in order (amber, blue, pink, ice), never green or red, and the screen prints its name with it. Picking one is optional for students.
+- Names show by default. A student who turns theirs off sends an answer with no author anywhere, on the screen or in the record.
+- With Neorazz's controls up (Q), every answer has a button to take it down, and a click on an answer enlarges it. An answer taken down leaves the screen at once and is deleted from the record; the student's phone says so, and that phone cannot send to the wall again.
+
+### After class
+
+**Idea walls** (`/manager/walls`, linked from the manager's **Results** tab) lists the walls each room kept, the newest room first, behind the manager password: each wall's question, groups and answers, with the names left on, their groups and the minute they came. **Copy** puts a wall, or every wall of a room, on the clipboard as plain text. **Delete** removes a room's walls once the room has ended. The page shows nothing inside a frame, because a deck's frame is on the projector.
+
+### Where things are kept
+
+- `config/walls/<id>.json`: one record per room, written on every change, with each wall's question, groups and answers as they last stood, the names that were left on, and the minute each answer came. Keep the folder with `config/game.json` when you copy, back up or mount a configuration, and delete records from the Idea walls page.
+
+A wall lives in the server's memory, as a poll does: restarting the server loses the wall on the screen, but its record survives as written. The design is recorded in [ADR 0010](docs/adr/0010-the-idea-wall.md).
+
 ## 🖼️ Embed it in your slides or web app
 
-The host screen can sit inside your own page (a slide deck, a class site, any web app), and that page can drive it: open a room, play a question from the slide that asks it, run a poll, show the standings. Players join on their phones as usual.
+The host screen can sit inside your own page (a slide deck, a class site, any web app), and that page can drive it: open a room, play a question from the slide that asks it, run a poll or an idea wall, show the standings. Players join on their phones as usual.
 
 1. **Allow your site.** Set `NEORAZZ_EMBED_ORIGINS` on the host to your page's origin, for example `https://slides.example.org` (several are separated by commas), and restart it. Pages on `localhost` and `127.0.0.1` are always allowed.
 2. **Add the client.** Every host serves it at `/neorazz-embed.js`:
@@ -266,7 +299,7 @@ The host screen can sit inside your own page (a slide deck, a class site, any we
    </script>
    ```
 
-3. **Drive it** from your buttons or slides: `quiz.play({ question: 0 })`, `quiz.startPoll({ poll })`, `quiz.leaderboard()`, `quiz.finish()`. The presenter types the manager password inside the frame once.
+3. **Drive it** from your buttons or slides: `quiz.play({ question: 0 })`, `quiz.startPoll({ poll })`, `quiz.startWall({ wall })`, `quiz.leaderboard()`, `quiz.finish()`. The presenter types the manager password inside the frame once.
 
 To try it locally, run `pnpm run dev`, serve [`examples/embed/`](examples/embed/) with any static server, and open it with `?host=http://localhost:3000`. The full guide, with the protocol, a slide-deck recipe and troubleshooting, is [docs/embedding.md](docs/embedding.md).
 

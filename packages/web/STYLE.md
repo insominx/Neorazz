@@ -374,6 +374,47 @@ prototypes).
   swap with a fade. Calm plays the heartbeat at half strength; Silent plays
   nothing.
 
+## Idea wall
+
+The answers to a slide's open question, drawn on the projector as they arrive
+(ADR 0010). The presenter judged ten looks in a live lab (task 0018) and kept
+four; each is ported from the lab with its motion, so the lab's stills are the
+reference for how a look should read.
+
+- **The stage.** A 1920×1080 layer scaled to fit over the slide (a dialog
+  marked `data-deck-keys`, so the deck keeps its keys), with the quiz hidden
+  and inert under it. It has no sky of its own: it stands on the host page's
+  backdrop, or on the deck's slide with `backdrop: slide`. The stage prints an
+  "Idea wall" kicker and the prompt (fitted to two lines), except over the
+  Departure board, which spells the prompt on its own title flaps.
+- **The looks.** Live feed types each answer onto a running list; Constellation
+  makes each one a star in its group's constellation; Columns drops it into its
+  group's column, and a full column shows its ideas a page at a time; the
+  Departure board flips it onto split flaps with its group and the time it
+  came. Each look is a module (`features/wall/looks/`) with its stylesheet, on
+  the product's fonts and tokens. A switch of look keeps every answer, at rest.
+- **Type.** An idea's text is at least 1.75 rem (28 px at 1080p), the lab's
+  lit-room floor: sixty 60-character answers do not fit one screen at the room
+  floor (deviation 5). Mono labels (counts, times, the board's heads) are labels
+  and stay at 20 px or more.
+- **Groups.** Group _n_ takes answer accent _n_ in order (amber, blue, pink,
+  ice), never green or red, and a look that colours by group also prints the
+  group's name (deviation 7).
+- **The spotlight.** A switch over any look, off at the start. A new answer
+  takes the middle of the slide at 56 to 88 px, wiped in line by line, with its
+  name and group under it and "New idea" (and how many wait) over it, while the
+  look waits at 16% opacity, blurred, under a soft light. It holds 3 s, 0.5 s
+  less for each answer waiting and never under 1.2 s, then its words fly to
+  where the look rests it and shrink to the look's size as the look lands it.
+- **The presenter's controls (Q).** A look picker (Columns only with groups),
+  the Spotlight switch and Close or Done sit at the top left; every answer gets
+  a take-down button, and a click enlarges one (pin).
+- **Reduced motion.** Each look drops its glides, falls and flips and sets
+  answers in place; the spotlight shows the answer with no wipe and no flight,
+  on the same clock. The wall reads the setting when it mounts, so a change
+  applies to the next wall. Show intensity does not change a look: the wall
+  plays no sound, and its motion is the look the presenter chose.
+
 ## Board and ceremony
 
 - **Leaderboard**: a bar race. A bar's length is a score, as a share of the
@@ -481,3 +522,6 @@ also drops the count animation; audio does not follow it. Read it with
 2. The celebration is staged, not looped: the podium's roll, the winner's gold light and name, and a confetti burst that stops, and the same for a phone's top three. Confetti colours are read from the answer, brand and gold tokens instead of the library's rainbow.
 3. Quizzes never persist dialect or sound theme — only `GameVisualsConfig` may.
 4. Room QR modules stay black-on-white for scanner reliability.
+5. The idea wall's text floor is 28 px at 1080p, below the 43 px room floor (ADR 0010): sixty 60-character answers do not fit one screen at 43 px, and the presenter judged 28 px in a lit room. Constellation steps a label down a size, to 22 px at the least, only when one word would otherwise need a fourth line.
+6. The idea wall's Columns look lands a card with a small damped bounce, the lab's motion (v06) that the presenter chose, although new bounce easing is banned. It is physics on the card's own clock, not an easing curve, and it is off under reduced motion.
+7. An idea wall's groups take the answer accents A to D in order, as an identity for the group, and every look prints the group's name with its colour.
