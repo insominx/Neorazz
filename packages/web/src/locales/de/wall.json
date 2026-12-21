@@ -56,5 +56,17 @@
     "constellation": "Sternbild",
     "columns": "Spalten",
     "board": "Abflugtafel"
+  },
+  "stage": {
+    "ungrouped": "Ohne Gruppe",
+    "board": {
+      "idea": "Idee",
+      "from": "Von",
+      "group": "Gruppe",
+      "time": "Zeit",
+      "count_one": "{{count}} Idee",
+      "count_other": "{{count}} Ideen",
+      "closed": "Wand geschlossen"
+    }
   }
 }

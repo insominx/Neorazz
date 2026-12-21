@@ -317,7 +317,7 @@ describe("WallStage", () => {
     expect(document.querySelector("[data-wall-closed]")).toBeNull()
   })
 
-  it("draws a look not built yet in the default one, without mounting it again", () => {
+  it("draws a look this build does not know in the default one, without mounting it again", () => {
     const handlers = props()
     const cards = [card("c1")]
     const { rerender } = render(
@@ -325,9 +325,10 @@ describe("WallStage", () => {
     )
     const before = document.querySelector(".wall-feed")
 
+    // A newer server's look.
     rerender(
       <WallStage
-        view={wall({ cards, look: "constellation" })}
+        view={wall({ cards, look: "mosaic" as WallLook })}
         presenter={false}
         {...handlers}
       />,

@@ -56,5 +56,17 @@
     "constellation": "Constellation",
     "columns": "Colonnes",
     "board": "Tableau des départs"
+  },
+  "stage": {
+    "ungrouped": "Sans groupe",
+    "board": {
+      "idea": "Idée",
+      "from": "De",
+      "group": "Groupe",
+      "time": "Heure",
+      "count_one": "{{count}} idée",
+      "count_other": "{{count}} idées",
+      "closed": "Mur fermé"
+    }
   }
 }

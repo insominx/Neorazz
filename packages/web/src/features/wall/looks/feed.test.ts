@@ -4,6 +4,7 @@ import {
   type MountedLook,
   mountLook,
 } from "@razzia/web/features/wall/looks/kit"
+import { lookText } from "@razzia/web/test/look-harness"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // The animation frames requested, run by hand.
@@ -56,11 +57,7 @@ const setup = ({ reduced = false } = {}) => {
     kicker: "Idea wall",
     limit: 60,
     groups: ["Now", "Later"],
-    text: {
-      remove: "Remove this idea",
-      closed: (count) => `closed ${count}`,
-      time: (iso) => iso,
-    },
+    text: lookText,
     requestRemove,
     requestPin,
   })

@@ -8,6 +8,7 @@ import {
   onFrame,
   rng,
 } from "@razzia/web/features/wall/looks/kit"
+import { lookText } from "@razzia/web/test/look-harness"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // The animation frames requested, run by hand.
@@ -23,11 +24,7 @@ const runFrame = (now: number) => {
   }
 }
 
-const text = {
-  remove: "Remove this idea",
-  closed: (count: number) => `closed ${count}`,
-  time: (iso: string) => iso.slice(11, 16),
-}
+const text = lookText
 
 const mountWith = (module: LookModule, extra: object = {}) => {
   const stage = document.createElement("div")

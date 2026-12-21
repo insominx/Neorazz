@@ -132,6 +132,15 @@ const WallStage = ({
       remove: translate("wall:host.remove"),
       closed: (count) => translate("wall:host.closed", { count }),
       time: (iso) => clock.format(new Date(iso)),
+      ungrouped: translate("wall:stage.ungrouped"),
+      board: {
+        idea: translate("wall:stage.board.idea"),
+        from: translate("wall:stage.board.from"),
+        group: translate("wall:stage.board.group"),
+        time: translate("wall:stage.board.time"),
+        count: (count) => translate("wall:stage.board.count", { count }),
+        closed: translate("wall:stage.board.closed"),
+      },
     }
     const look = mountLook({
       module,

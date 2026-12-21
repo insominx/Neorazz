@@ -55,5 +55,16 @@
     "constellation": "星座",
     "columns": "列",
     "board": "発車案内板"
+  },
+  "stage": {
+    "ungrouped": "グループなし",
+    "board": {
+      "idea": "アイデア",
+      "from": "名前",
+      "group": "グループ",
+      "time": "時刻",
+      "count_other": "{{count}} 件",
+      "closed": "受付終了"
+    }
   }
 }

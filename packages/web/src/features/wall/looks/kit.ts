@@ -63,6 +63,16 @@ export const lookGroupsOf = (labels: readonly string[]): LookGroup[] =>
     color: GROUP_COLORS[index % GROUP_COLORS.length],
   }))
 
+/** The board's own words: its column heads, its count and its closed sign. */
+export interface BoardText {
+  idea: string
+  from: string
+  group: string
+  time: string
+  count: (_count: number) => string
+  closed: string
+}
+
 /** The words a look shows, in the host's language. */
 export interface LookText {
   // The label of a card's remove control.
@@ -71,6 +81,9 @@ export interface LookText {
   closed: (_count: number) => string
   // The time a card came in, as the room's clock shows it.
   time: (_iso: string) => string
+  // The place for ideas sent without a group, in a wall that has groups.
+  ungrouped: string
+  board: BoardText
 }
 
 export type FrameFn = (_now: number) => void

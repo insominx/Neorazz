@@ -1,0 +1,265 @@
+/* Columns by group (the lab's v06): one column per group, in the group's
+   colour (`--c`), each idea dropping onto its column's stack. `--head-y`,
+   `--rule-y` and `--stack-y` move down under a taller heading; the floor stays
+   at 1000. A full column turns pages instead of squeezing its cards. */
+
+.wall-cols {
+  position: absolute;
+  inset: 0;
+  --head-y: 184px;
+  --rule-y: 235px;
+  --stack-y: 240px;
+}
+
+.wall-cols-col {
+  position: absolute;
+  top: 0;
+  height: 1080px;
+  --c: var(--rz-text-muted);
+  transition:
+    left 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.4s ease;
+}
+
+.wall-cols-still .wall-cols-col,
+.wall-cols-col.wall-cols-hold {
+  transition: none !important;
+}
+
+.wall-cols-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--head-y);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--c);
+}
+
+/* A slide's label runs to 24 characters: it steps down from 40 px to fit
+   beside the count. */
+.wall-cols-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+  font-size: 40px;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+  transition: text-shadow 0.6s ease;
+}
+
+.wall-cols-count {
+  flex: none;
+  display: inline-grid;
+  justify-items: end;
+  font: 700 40px/1.2 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  clip-path: inset(-2px -40px);
+}
+
+.wall-cols-count > * {
+  grid-area: 1 / 1;
+}
+
+.wall-cols-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--rule-y);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--c);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent);
+  transition: box-shadow 0.6s ease;
+}
+
+/* The stack hides anything above its mouth and under its floor (a card
+   falling off its page passes through the floor), and lets a card slide out
+   sideways. */
+.wall-cols-stack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--stack-y);
+  height: calc(1080px - var(--stack-y));
+  clip-path: inset(0 -900px 74px -900px);
+}
+
+.wall-cols-floor {
+  position: absolute;
+  z-index: 1;
+  left: -6px;
+  right: -6px;
+  top: 1000px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--c) 60%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--c) 45%, transparent);
+  transition: box-shadow 0.6s ease;
+}
+
+/* Which page a full column shows, under its floor. */
+.wall-cols-pager {
+  position: absolute;
+  right: 0;
+  top: 1016px;
+  font: 600 22px/1 var(--font-mono);
+  letter-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c);
+}
+
+.wall-cols-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(25, 35, 54, 0.98),
+    rgba(14, 20, 33, 0.98)
+  );
+  border: 1px solid rgba(150, 185, 225, 0.16);
+  border-top: 3px solid var(--c);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+}
+
+[data-wall-stage][data-presenter] .wall-cols-card {
+  cursor: pointer;
+}
+
+.wall-cols-off {
+  visibility: hidden;
+}
+
+.wall-cols-in {
+  padding: 8px 16px;
+}
+
+.wall-cols-text {
+  margin: 0;
+  font-weight: 500;
+  font-size: 28px;
+  line-height: 1.08;
+  letter-spacing: -0.3px;
+  color: var(--rz-text-primary);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.wall-cols-by {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: max(20px, 0.72em);
+  letter-spacing: 0.02em;
+  color: var(--rz-brand);
+  white-space: nowrap;
+}
+
+.wall-cols .wall-cols-measure {
+  visibility: hidden;
+  left: -4000px;
+  top: 0;
+}
+
+.wall-cols .wall-cols-name-measure {
+  position: absolute;
+  display: block;
+  height: 52px;
+}
+
+.wall-cols-remove {
+  position: absolute;
+  right: -16px;
+  top: -9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  display: none;
+  place-items: center;
+  background: var(--rz-danger);
+  color: var(--rz-text-primary);
+  font: 700 28px/1 var(--font-display);
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+[data-wall-stage][data-presenter] .wall-cols-remove {
+  display: grid;
+}
+
+/* The closed wall: the column most ideas went to is lit. */
+.wall-cols-lead .wall-cols-name {
+  text-shadow: 0 0 18px color-mix(in srgb, var(--c) 70%, transparent);
+}
+
+.wall-cols-lead .wall-cols-rule,
+.wall-cols-lead .wall-cols-floor {
+  box-shadow:
+    0 0 10px var(--c),
+    0 0 34px color-mix(in srgb, var(--c) 60%, transparent);
+}
+
+/* Lifted out: a big copy in front of a dimmed wall. Every size is the column
+   card's times `--k`. */
+.wall-cols-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(5, 8, 14, 0.8);
+}
+
+[data-wall-stage][data-presenter] .wall-cols-scrim,
+[data-wall-stage][data-presenter] .wall-cols-big {
+  cursor: pointer;
+}
+
+.wall-cols-big {
+  z-index: 31;
+  transform-origin: 0 0;
+  border-radius: calc(10px * var(--k));
+  border-width: calc(1px * var(--k));
+  border-top-width: calc(3px * var(--k));
+  box-shadow:
+    0 0 0 2px rgba(70, 213, 192, 0.3),
+    0 0 90px rgba(70, 213, 192, 0.18),
+    0 40px 90px rgba(0, 0, 0, 0.6);
+}
+
+.wall-cols-big .wall-cols-in {
+  padding: calc(8px * var(--k)) calc(16px * var(--k));
+}
+
+.wall-cols-big .wall-cols-text {
+  letter-spacing: calc(-0.3px * var(--k));
+}
+
+.wall-cols-big-label {
+  position: absolute;
+  left: calc(16px * var(--k));
+  top: 0;
+  transform: translateY(-50%);
+  padding: 7px 16px;
+  border-radius: 8px;
+  background: var(--rz-panel);
+  border: 2px solid var(--c);
+  font: 600 30px/1 var(--font-mono);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--c);
+  white-space: nowrap;
+}
+
+.wall-cols-reduced,
+.wall-cols-reduced * {
+  transition: none !important;
+  animation: none !important;
+}

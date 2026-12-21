@@ -1,0 +1,369 @@
+/* Constellation (the lab's v03): each idea a star with its words beside it,
+   the stars of one group joined by faint lines into a constellation. A star's
+   colour is `--star`: its group's answer colour, or a plain white-blue for a
+   star without a group and for a wall without groups. */
+
+.wall-stars {
+  position: absolute;
+  inset: 0;
+  --stars-neutral: #dfe9ff;
+  --star: var(--stars-neutral);
+}
+
+/* Pinned: the sky steps back behind the star's words. It covers the heading
+   too. */
+.wall-stars-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 6, 12, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+
+.wall-stars-dim.on {
+  opacity: 1;
+}
+
+/* The camera: it zooms in toward a pinned star like a camera move. */
+.wall-stars-cam {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  transition: transform 1.1s cubic-bezier(0.55, 0, 0.2, 1);
+}
+
+.wall-stars-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: visible;
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+
+.wall-stars-lines line {
+  stroke: color-mix(in srgb, var(--star) 55%, transparent);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  transition: opacity 0.6s ease;
+}
+
+/* A group's name, beside its constellation's home. */
+.wall-stars-name {
+  position: absolute;
+  margin: 0;
+  font: 600 21px/1 var(--font-mono);
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--star);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--star) 45%, transparent);
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+
+.wall-stars-name.on {
+  opacity: 1;
+}
+
+.wall-stars-name-left {
+  left: 110px;
+}
+
+.wall-stars-name-right {
+  right: 96px;
+  text-align: right;
+}
+
+.wall-stars-name-center {
+  left: 960px;
+  transform: translateX(-50%);
+}
+
+.wall-stars-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: opacity 0.7s ease;
+}
+
+.wall-stars-star {
+  position: absolute;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  transition: opacity 0.5s ease;
+}
+
+/* The glow and the core sit on their own layers, so the twinkle never repaints
+   the words beside them. */
+.wall-stars-glow {
+  position: absolute;
+  left: -34px;
+  top: -34px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  opacity: 0.8;
+  pointer-events: none;
+  will-change: opacity;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--star) 62%, transparent) 0%,
+    color-mix(in srgb, var(--star) 20%, transparent) 38%,
+    transparent 70%
+  );
+}
+
+.wall-stars-core {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  will-change: transform;
+  box-shadow:
+    0 0 6px 2px color-mix(in srgb, var(--star) 95%, transparent),
+    0 0 18px 5px color-mix(in srgb, var(--star) 40%, transparent);
+}
+
+.wall-stars-core::before,
+.wall-stars-core::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 2px;
+  margin: -1px 0 0 -20px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.85),
+    transparent
+  );
+}
+
+.wall-stars-core::after {
+  transform: rotate(90deg);
+}
+
+.wall-stars-label {
+  position: absolute;
+  z-index: 1;
+  width: 384px;
+  margin: 0;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.12;
+  color: var(--rz-text-primary);
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  text-shadow:
+    0 0 8px rgba(3, 7, 13, 0.95),
+    0 0 3px rgba(3, 7, 13, 0.9);
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+[data-wall-stage][data-presenter] .wall-stars-core,
+[data-wall-stage][data-presenter] .wall-stars-label {
+  cursor: pointer;
+}
+
+.wall-stars-by {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: max(20px, 0.72em);
+  color: var(--rz-brand);
+  white-space: nowrap;
+}
+
+.wall-stars-wait {
+  opacity: 0 !important;
+}
+
+.wall-stars-label.wall-stars-wait {
+  transform: translateX(-12px);
+}
+
+.wall-stars-remove {
+  position: absolute;
+  left: -19px;
+  top: -19px;
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 0;
+  display: none;
+  place-items: center;
+  background: var(--rz-danger);
+  color: var(--rz-text-primary);
+  font: 700 28px/1 var(--font-display);
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+[data-wall-stage][data-presenter] .wall-stars-remove {
+  display: grid;
+}
+
+.wall-stars-gone {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+/* A new idea's point of light, flying in, and its flare where it lands. */
+.wall-stars-comet {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.wall-stars-tail {
+  position: absolute;
+  top: -2px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--star) 85%, transparent)
+  );
+}
+
+.wall-stars-head {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 10px 4px color-mix(in srgb, var(--star) 90%, transparent),
+    0 0 26px 8px color-mix(in srgb, var(--star) 35%, transparent);
+}
+
+.wall-stars-flare {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Unseen at rest: only their animation shows them. */
+.wall-stars-flare i {
+  position: absolute;
+  display: block;
+  opacity: 0;
+}
+
+.wall-stars-bloom {
+  left: -70px;
+  top: -70px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.95) 0%,
+    color-mix(in srgb, var(--star) 70%, transparent) 18%,
+    color-mix(in srgb, var(--star) 18%, transparent) 45%,
+    transparent 70%
+  );
+}
+
+.wall-stars-spike {
+  left: -110px;
+  top: -1.5px;
+  width: 220px;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.95),
+    transparent
+  );
+}
+
+.wall-stars-spike-down {
+  transform: rotate(90deg);
+}
+
+/* Pinned: the others fade back and the pinned star's words come forward,
+   large. */
+.wall-stars-pinning .wall-stars-item {
+  opacity: 0.09;
+}
+
+.wall-stars-pinning .wall-stars-item.wall-stars-on {
+  opacity: 1;
+}
+
+.wall-stars-pinning .wall-stars-on .wall-stars-label,
+.wall-stars-pinning .wall-stars-on .wall-stars-remove {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wall-stars-pinning .wall-stars-lines {
+  opacity: 0.2;
+}
+
+.wall-stars-pinning .wall-stars-name.on {
+  opacity: 0.12;
+}
+
+.wall-stars-big {
+  position: absolute;
+  left: 434px;
+  width: 1376px;
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--rz-text-primary);
+  transform-origin: 0 0;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  text-shadow:
+    0 0 30px rgba(2, 5, 10, 0.9),
+    0 0 6px rgba(2, 5, 10, 0.9);
+}
+
+[data-wall-stage][data-presenter] .wall-stars-big {
+  cursor: pointer;
+}
+
+.wall-stars-big .wall-stars-by {
+  font-size: 0.6em;
+}
+
+/* The pinned words' size is found on this still copy. */
+.wall-stars .wall-stars-measure {
+  left: -4000px;
+  top: 0;
+  height: 560px;
+  overflow: hidden;
+  visibility: hidden;
+  transition: none;
+}
+
+.wall-stars-still,
+.wall-stars-still * {
+  transition: none !important;
+  animation: none !important;
+}
