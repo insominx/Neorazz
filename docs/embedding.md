@@ -346,7 +346,9 @@ Each phone sends one answer of up to 60 characters, and can change it until the 
 
 A wall can start in the lobby or between questions, not while a question runs or a poll is open. A poll's result still on screen gives way to it. The wall holds the room until `dismissWall`; `closeWall` stops the answers and leaves them on screen.
 
-`wallView` switches the look, or turns the spotlight on or off, at any time without losing an answer. While the spotlight is on, each new answer fills the screen for a moment before it takes its place. With Neorazz's own controls shown (`controls`), the presenter can also switch the look there, take an answer down, or enlarge one by clicking it.
+`wallView` switches the look, or turns the spotlight on or off, at any time without losing an answer. While the spotlight is on, each new answer fills the screen for a moment before it takes its place. With Neorazz's own controls shown (`controls`), the presenter can also switch the look there, take an answer down, or enlarge one by clicking it. Those clicks need a frame that takes clicks: with `interactive: "login"` it takes none once the presenter is logged in, so a deck that wants them either mounts with `"always"` or, with its own frame, lets the frame take clicks while the controls show and gives the keyboard back when they hide.
+
+A deck can map keys of its own to `wallView` (a key for each look, one for the spotlight). They reach it while the frame does not have focus: the host page hands back only the keys listed under [Keys](#keys), and the wall's layer hands those back as the rest of the page does.
 
 ## Questions from the room
 
