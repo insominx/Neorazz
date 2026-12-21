@@ -5,11 +5,16 @@ import {
   fit,
   type LookText,
   lookCardOf,
+  lookGroupsOf,
   type MountedLook,
   mountLook,
   STAGE_H,
   STAGE_W,
 } from "@razzia/web/features/wall/looks/kit"
+import {
+  mountSpotlight,
+  type Spotlight,
+} from "@razzia/web/features/wall/looks/spotlight"
 import "@razzia/web/features/wall/looks/stage.css"
 import { useReducedMotion } from "motion/react"
 import { useLayoutEffect, useRef } from "react"
@@ -30,9 +35,13 @@ interface Props {
 // What the mounted look has been told, to hand it only what changed.
 interface Drawn {
   look: MountedLook
+  spot: Spotlight
+  // Every card the stage has handed on, to the look or to the spotlight.
   cards: Set<string>
   pinned: string | null
   closed: boolean
+  // New cards go through the spotlight first.
+  spotlight: boolean
 }
 
 /**
@@ -42,6 +51,10 @@ interface Drawn {
  * mounts it and hands it each change of the wall. A new wall, a new look, a
  * new language or a change in reduced motion mounts it again, with every card
  * already up at rest.
+ *
+ * While the spotlight is on, a new card goes to the spotlight's layer first
+ * and reaches the look when its turn in the middle ends. Turned off, or with
+ * the wall closed, whatever waits there goes to the look at once.
  */
 const WallStage = ({
   view,
@@ -160,6 +173,26 @@ const WallStage = ({
         latest.current.onPin(cardId)
       },
     })
+    const groups = lookGroupsOf(wall.groups)
+    const spot = mountSpotlight({
+      stage: slide,
+      reduced,
+      text: {
+        label: (waiting) =>
+          waiting > 0
+            ? translate("wall:stage.spotlight.waiting", { count: waiting })
+            : translate("wall:stage.spotlight.label"),
+        remove: translate("wall:host.remove"),
+      },
+      group: (index) => groups.find((group) => group.index === index) ?? null,
+      land: (card) => {
+        look.add(card, false)
+      },
+      place: (id) => look.place(id),
+      requestRemove: (cardId) => {
+        latest.current.onRemove(cardId)
+      },
+    })
     const wallClosed = wall.phase === "closed"
 
     for (const card of wall.cards) {
@@ -178,12 +211,15 @@ const WallStage = ({
 
     drawn.current = {
       look,
+      spot,
       cards: new Set(wall.cards.map((card) => card.id)),
       pinned: wall.pinned,
       closed: wallClosed,
+      spotlight: false,
     }
 
     return () => {
+      spot.destroy()
       look.destroy()
       drawn.current = null
     }
@@ -198,20 +234,35 @@ const WallStage = ({
       return
     }
 
-    const { look, cards } = current
+    const { look, spot, cards } = current
     const up = new Set(view.cards.map((card) => card.id))
+    const spotlight = view.spotlight && !closed && !settled
+
+    if (current.spotlight && !spotlight) {
+      spot.flush()
+    }
+
+    current.spotlight = spotlight
 
     for (const id of [...cards]) {
       if (!up.has(id)) {
         cards.delete(id)
-        look.remove(id)
+
+        if (!spot.remove(id)) {
+          look.remove(id)
+        }
       }
     }
 
     for (const card of view.cards) {
       if (!cards.has(card.id)) {
         cards.add(card.id)
-        look.add(lookCardOf(card), settled)
+
+        if (spotlight) {
+          spot.add(lookCardOf(card))
+        } else {
+          look.add(lookCardOf(card), settled)
+        }
       }
     }
 

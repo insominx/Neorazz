@@ -126,6 +126,16 @@ export interface LookContext {
 }
 
 /** What a look gives back: every member is optional. */
+/** A box on the slide, in its own pixels (1920 by 1080). */
+export interface LookBox {
+  left: number
+  top: number
+  width: number
+  height: number
+  // The size an idea's words are set in there, when the box holds them.
+  font?: number
+}
+
 export interface LookHandle {
   add?: (_card: LookCard, _options: { instant: boolean }) => void
   remove?: (_id: string) => void
@@ -133,6 +143,11 @@ export interface LookHandle {
   setPresenter?: (_on: boolean) => void
   setClosed?: (_on: boolean, _count: number) => void
   destroy?: () => void
+  // Where a card's words come to rest, or null when it is not shown. Only
+  // for a look that moves a new card into its place: otherwise the kit reads
+  // where the card's words are (`data-wall-text` in the card's node, or the
+  // node itself).
+  place?: (_id: string) => LookBox | null
 }
 
 export interface LookModule {
@@ -280,6 +295,8 @@ export interface MountedLook {
   setPresenter: (_on: boolean) => void
   setClosed: (_on: boolean, _count: number) => void
   destroy: () => void
+  // Where a card rests on the slide, or null when it is not shown.
+  place: (_id: string) => LookBox | null
 }
 
 const guarded =
@@ -380,6 +397,31 @@ export const mountLook = (options: MountOptions): MountedLook => {
     }
   }
 
+  // Where a card's words are now, in slide pixels, and their size.
+  const nodeBox = (id: string): LookBox | null => {
+    const node = [
+      ...root.querySelectorAll<HTMLElement>("[data-wall-card]"),
+    ].find((drawn) => drawn.dataset.wallCard === id)
+    const words = node?.querySelector<HTMLElement>("[data-wall-text]") ?? node
+    const box = words?.getBoundingClientRect()
+
+    if (!words || !box || box.width === 0 || box.height === 0) {
+      return null
+    }
+
+    const slide = stage.getBoundingClientRect()
+    const scale = slide.width > 0 ? slide.width / STAGE_W : 1
+    const font = Number.parseFloat(getComputedStyle(words).fontSize)
+
+    return {
+      left: (box.left - slide.left) / scale,
+      top: (box.top - slide.top) / scale,
+      width: box.width / scale,
+      height: box.height / scale,
+      ...(font > 0 ? { font } : {}),
+    }
+  }
+
   return {
     add: (card, instant) => {
       call("add a card", (look) => look.add?.(card, { instant }))
@@ -397,6 +439,15 @@ export const mountLook = (options: MountOptions): MountedLook => {
     setClosed: (on, count) => {
       state.closed = on
       call("close", (look) => look.setClosed?.(on, count))
+    },
+    place: (id) => {
+      const found: { box: LookBox | null } = { box: null }
+
+      call("place a card", (look) => {
+        found.box = look.place ? look.place(id) : nodeBox(id)
+      })
+
+      return found.box
     },
     destroy: () => {
       call("stop", (look) => look.destroy?.())

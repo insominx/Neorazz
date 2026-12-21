@@ -790,6 +790,22 @@ const mount = (ctx: LookContext): LookHandle => {
 
       schedulePaging()
     },
+    // A new idea falls into its place: the place, not where it is falling.
+    place: (id) => {
+      const item = byId.get(id)
+
+      if (!item?.shown || item.leaving) {
+        return null
+      }
+
+      return {
+        left: item.lane.x,
+        top: stackY + item.ty,
+        width: item.lane.w,
+        height: item.h,
+        font: FONT,
+      }
+    },
     remove: (id) => {
       const item = byId.get(id)
 

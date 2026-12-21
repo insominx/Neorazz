@@ -64,6 +64,13 @@ const runFrames = (count: number) => {
   }
 }
 
+// The clock moves on, for the timers the stage and its look set.
+const pass = (ms: number) => {
+  act(() => {
+    vi.advanceTimersByTime(ms)
+  })
+}
+
 class FakeResizeObserver {
   observe = vi.fn()
 
@@ -353,5 +360,264 @@ describe("WallStage", () => {
     // Half size: 960 wide, 540 tall, 90 px from the top.
     expect(stageEl()?.style.transform).toBe("translate(0px, 90px) scale(0.5)")
     vi.restoreAllMocks()
+  })
+
+  describe("with the spotlight on", () => {
+    // Long enough for any idea's turn in the middle, and its flight.
+    const TURN = 6000
+
+    // The stand-in look, as the presenter sees it: what it has drawn.
+    const drawnText = () =>
+      document.querySelector("[data-stand-in]")?.textContent ?? ""
+
+    const spotlit = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-wall-spot="${id}"]`)
+
+    const spotlightWall = (extra: Partial<WallHostView> = {}) =>
+      wall({ look: "board", spotlight: true, ...extra })
+
+    beforeEach(() => {
+      // Jsdom has no Web Animations.
+      Object.defineProperty(Element.prototype, "animate", {
+        configurable: true,
+        writable: true,
+        value: () => ({ cancel: vi.fn(), finish: vi.fn() }),
+      })
+    })
+
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, "animate")
+    })
+
+    it("shows a new idea in the middle first, then hands it to the look", () => {
+      const handlers = props()
+      const { rerender } = render(
+        <WallStage view={spotlightWall()} presenter={false} {...handlers} />,
+      )
+
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards: [card("c1")] })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+
+      expect(spotlit("c1")).toHaveTextContent("Idea c1")
+      expect(stageEl()).toHaveAttribute("data-spotlit")
+      expect(drawnText()).toBe("")
+
+      pass(TURN)
+
+      expect(drawnText()).toBe("c1 new")
+      expect(spotlit("c1")).toBeNull()
+      expect(stageEl()).not.toHaveAttribute("data-spotlit")
+    })
+
+    it("hands the look each idea in the order it came", () => {
+      const handlers = props()
+      const { rerender } = render(
+        <WallStage view={spotlightWall()} presenter={false} {...handlers} />,
+      )
+
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards: [card("c1"), card("c2")] })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+
+      expect(spotlit("c1")).toHaveTextContent(
+        'wall:stage.spotlight.waiting:{"count":1}',
+      )
+      expect(spotlit("c2")).toBeNull()
+
+      pass(2 * TURN)
+
+      expect(drawnText()).toBe("c1 newc2 new")
+    })
+
+    it("puts the ideas already up in the look, not in the middle", () => {
+      render(
+        <WallStage
+          view={spotlightWall({ cards: [card("c1")] })}
+          presenter={false}
+          {...props()}
+        />,
+      )
+
+      expect(drawnText()).toBe("c1 at rest")
+      expect(document.querySelector("[data-wall-spot]")).toBeNull()
+    })
+
+    it("hands the look every idea waiting at once when it is turned off", () => {
+      const handlers = props()
+      const cards = [card("c1"), card("c2")]
+      const { rerender } = render(
+        <WallStage view={spotlightWall()} presenter={false} {...handlers} />,
+      )
+
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards, spotlight: false })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+
+      expect(drawnText()).toBe("c1 newc2 new")
+      expect(document.querySelector("[data-wall-spot]")).toBeNull()
+      expect(stageEl()).not.toHaveAttribute("data-spotlit")
+
+      rerender(
+        <WallStage
+          view={spotlightWall({
+            cards: [...cards, card("c3")],
+            spotlight: false,
+          })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+
+      expect(drawnText()).toBe("c1 newc2 newc3 new")
+    })
+
+    it("hands the look every idea waiting when the wall closes", () => {
+      const handlers = props()
+      const cards = [card("c1"), card("c2")]
+      const { rerender } = render(
+        <WallStage view={spotlightWall()} presenter={false} {...handlers} />,
+      )
+
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards, phase: "closed" })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+
+      expect(drawnText()).toBe("c1 newc2 new")
+      expect(document.querySelector("[data-wall-spot]")).toBeNull()
+    })
+
+    it("never hands the look an idea removed while it waited", () => {
+      const handlers = props()
+      const { rerender } = render(
+        <WallStage view={spotlightWall()} presenter={false} {...handlers} />,
+      )
+
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards: [card("c1"), card("c2")] })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards: [card("c1")] })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+
+      pass(2 * TURN)
+
+      expect(drawnText()).toBe("c1 new")
+    })
+
+    it("lets the presenter remove the idea in the middle", () => {
+      const handlers = props()
+      const { rerender } = render(
+        <WallStage view={spotlightWall()} presenter {...handlers} />,
+      )
+
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards: [card("c1")] })}
+          presenter
+          {...handlers}
+        />,
+      )
+      spotlit("c1")
+        ?.querySelector<HTMLButtonElement>(".wall-spot-remove")
+        ?.click()
+
+      expect(handlers.onRemove).toHaveBeenCalledWith("c1")
+    })
+
+    it("draws every idea at rest in a new look, the waiting ones too", () => {
+      const handlers = props()
+      const { rerender } = render(
+        <WallStage
+          view={spotlightWall({ look: "feed" })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+
+      rerender(
+        <WallStage
+          view={spotlightWall({ look: "feed", cards: [card("c1")] })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+
+      expect(spotlit("c1")).not.toBeNull()
+
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards: [card("c1")] })}
+          presenter={false}
+          {...handlers}
+        />,
+      )
+
+      expect(drawnText()).toBe("c1 at rest")
+      expect(document.querySelector("[data-wall-spot]")).toBeNull()
+      expect(stageEl()).not.toHaveAttribute("data-spotlit")
+    })
+
+    it("draws a wall shown again without it", () => {
+      const handlers = props()
+      const { rerender } = render(
+        <WallStage
+          view={spotlightWall()}
+          presenter={false}
+          settled
+          {...handlers}
+        />,
+      )
+
+      rerender(
+        <WallStage
+          view={spotlightWall({ cards: [card("c1")] })}
+          presenter={false}
+          settled
+          {...handlers}
+        />,
+      )
+
+      expect(drawnText()).toBe("c1 at rest")
+      expect(document.querySelector("[data-wall-spot]")).toBeNull()
+    })
   })
 })

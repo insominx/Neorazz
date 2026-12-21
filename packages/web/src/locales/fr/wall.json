@@ -35,6 +35,7 @@
     "close": "Fermer le mur",
     "done": "Terminé",
     "looks": "Affichage",
+    "spotlight": "Projecteur",
     "remove": "Retirer cette idée",
     "closed_one": "Le mur est fermé · {{count}} idée",
     "closed_other": "Le mur est fermé · {{count}} idées",
@@ -67,6 +68,11 @@
       "count_one": "{{count}} idée",
       "count_other": "{{count}} idées",
       "closed": "Mur fermé"
+    },
+    "spotlight": {
+      "label": "Nouvelle idée",
+      "waiting_one": "Nouvelle idée · {{count}} autre en attente",
+      "waiting_other": "Nouvelle idée · {{count}} autres en attente"
     }
   }
 }

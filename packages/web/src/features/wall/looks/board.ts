@@ -1008,6 +1008,26 @@ const mount = (ctx: LookContext): LookHandle => {
       paintCount(still ? "instant" : "tick")
       schedulePaging()
     },
+    // An idea's words rest in the idea field of the rows it takes, which
+    // turn in place; it is on the board only while its page shows.
+    place: (id) => {
+      const rows = [...slots.entries()].filter(
+        ([, slot]) => slot.item?.card.id === id,
+      )
+      const first = rows.at(0)
+
+      if (!first) {
+        return null
+      }
+
+      return {
+        left: fields[0].x,
+        top: rowsTop + first[0] * ROW_PITCH,
+        width: ideaCells * ROW.pitch - spare,
+        height: rows.length * ROW_PITCH - ROW.gap,
+        font: ROW.font,
+      }
+    },
     remove: (id) => {
       const index = items.findIndex((entry) => entry.card.id === id)
 

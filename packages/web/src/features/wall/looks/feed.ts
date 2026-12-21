@@ -167,6 +167,9 @@ const mount = (ctx: LookContext): LookHandle => {
 
     const body = ctx.el("div", "wall-feed-body")
     const text = ctx.el("span", "wall-feed-text", card.text)
+
+    // Where the spotlight hands the idea's words over.
+    text.dataset.wallText = ""
     const name = card.name ? ctx.el("span", "wall-feed-name", card.name) : null
 
     body.append(text)

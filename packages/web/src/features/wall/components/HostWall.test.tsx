@@ -237,6 +237,36 @@ describe("HostWall", () => {
     ])
   })
 
+  it("turns the spotlight on and off, and shows which it is", async () => {
+    answerWith("accepted")
+    render(<HostWall />)
+    show(wall())
+
+    const toggle = () =>
+      screen.getByRole("button", { name: "wall:host.spotlight" })
+
+    expect(toggle()).toHaveAttribute("aria-pressed", "false")
+
+    await press("wall:host.spotlight")
+    show(wall({ spotlight: true }))
+
+    expect(toggle()).toHaveAttribute("aria-pressed", "true")
+
+    await press("wall:host.spotlight")
+
+    expect(sent(EVENTS.MANAGER.WALL_VIEW)).toEqual([
+      { gameId: "g1", spotlight: true },
+      { gameId: "g1", spotlight: false },
+    ])
+  })
+
+  it("offers no spotlight once the wall is closed", () => {
+    render(<HostWall />)
+    show(wall({ phase: "closed", spotlight: true }))
+
+    expect(document.querySelector("[data-wall-spotlight]")).toBeNull()
+  })
+
   it("offers no picker while only one look fits", () => {
     render(<HostWall />)
     show(wall())

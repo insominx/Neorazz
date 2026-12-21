@@ -23,10 +23,10 @@ type Answer = WallOutcome | "noAck"
  * 0010). It covers the quiz as a poll does, on the same frame: the page's own
  * backdrop, or the deck's slide when the deck asks for it.
  *
- * Neorazz's own controls (the deck's Q key) add a look picker, Close or Done,
- * a remove on every card, and a click that enlarges a card. Without them the
- * wall only draws: the deck runs it from the clicker. A wall shown again is
- * drawn at rest, with no control.
+ * Neorazz's own controls (the deck's Q key) add a look picker, the spotlight's
+ * switch, Close or Done, a remove on every card, and a click that enlarges a
+ * card. Without them the wall only draws: the deck runs it from the clicker. A
+ * wall shown again is drawn at rest, with no control.
  */
 const HostWall = () => {
   const host = useWallStore((state) => state.host)
@@ -90,6 +90,22 @@ const HostWall = () => {
     settle(
       await emitWithAck<WallOutcome>((ack) => {
         socket.emit(EVENTS.MANAGER.WALL_VIEW, { gameId, look }, ack)
+      }),
+    )
+  }
+
+  const toggleSpotlight = async () => {
+    if (!gameId) {
+      return
+    }
+
+    settle(
+      await emitWithAck<WallOutcome>((ack) => {
+        socket.emit(
+          EVENTS.MANAGER.WALL_VIEW,
+          { gameId, spotlight: !view.spotlight },
+          ack,
+        )
       }),
     )
   }
@@ -164,6 +180,24 @@ const HostWall = () => {
                 </button>
               ))}
             </div>
+          )}
+          {!closed && (
+            <button
+              type="button"
+              data-wall-spotlight
+              aria-pressed={view.spotlight}
+              onClick={() => {
+                void toggleSpotlight()
+              }}
+              className={clsx(
+                "rounded-rz-md border px-4 py-2 text-sm font-semibold pointer-coarse:min-h-[44px]",
+                view.spotlight
+                  ? "bg-brand text-on-accent border-transparent"
+                  : "bg-surface border-border text-text-primary hover:bg-panel",
+              )}
+            >
+              {t("wall:host.spotlight")}
+            </button>
           )}
           <Button
             data-wall-close

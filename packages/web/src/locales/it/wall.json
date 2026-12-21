@@ -35,6 +35,7 @@
     "close": "Chiudi il muro",
     "done": "Fatto",
     "looks": "Vista",
+    "spotlight": "Riflettore",
     "remove": "Togli questa idea",
     "closed_one": "Il muro è chiuso · {{count}} idea",
     "closed_other": "Il muro è chiuso · {{count}} idee",
@@ -67,6 +68,11 @@
       "count_one": "{{count}} idea",
       "count_other": "{{count}} idee",
       "closed": "Muro chiuso"
+    },
+    "spotlight": {
+      "label": "Nuova idea",
+      "waiting_one": "Nuova idea · {{count}} altra in attesa",
+      "waiting_other": "Nuova idea · {{count}} altre in attesa"
     }
   }
 }

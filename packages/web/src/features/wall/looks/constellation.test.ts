@@ -88,6 +88,10 @@ describe("the Constellation look", () => {
     expect(star.querySelector(".wall-stars-label")).toHaveTextContent(
       "More labs — Ada",
     )
+    // Where the spotlight hands the words over.
+    expect(star.querySelector("[data-wall-text]")).toHaveClass(
+      "wall-stars-label",
+    )
     expect(name("Later")).toHaveClass("on")
     expect(name("Now")).not.toHaveClass("on")
   })

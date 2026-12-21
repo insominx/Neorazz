@@ -174,6 +174,121 @@ describe("the looks' kit", () => {
     ])
   })
 
+  it("says where a card's node is on the slide, in the slide's pixels", () => {
+    // A box on the screen: left, top, width, height.
+    const rect = ([left, top, width, height]: readonly number[]) =>
+      ({ left, top, width, height }) as DOMRect
+    const { root, look } = mountWith({
+      look: "feed",
+      heading: "compact",
+      ownClose: false,
+      mount: (ctx) => ({
+        add: (card) => {
+          const node = ctx.el("div")
+
+          node.dataset.wallCard = card.id
+          ctx.root.append(node)
+        },
+      }),
+    })
+    const stage = root.parentElement
+
+    if (!stage) {
+      throw new Error("The layer has no stage.")
+    }
+
+    look.add(
+      { id: "c1", n: 1, text: "x", group: null, name: null, at: "" },
+      true,
+    )
+    look.add(
+      { id: "c2", n: 2, text: "y", group: null, name: null, at: "" },
+      true,
+    )
+
+    const [first] = root.querySelectorAll<HTMLElement>("[data-wall-card]")
+
+    // The slide is shown at half size, 100 px in and 50 px down.
+    stage.getBoundingClientRect = () => rect([100, 50, 960, 540])
+    first.getBoundingClientRect = () => rect([300, 150, 480, 60])
+
+    expect(look.place("c1")).toEqual({
+      left: 400,
+      top: 200,
+      width: 960,
+      height: 120,
+    })
+    // Drawn, but not laid out: no place to go to.
+    expect(look.place("c2")).toBeNull()
+    expect(look.place("c3")).toBeNull()
+  })
+
+  it("reads an idea's words, and their size, where the look marks them", () => {
+    const rect = ([left, top, width, height]: readonly number[]) =>
+      ({ left, top, width, height }) as DOMRect
+    const { root, look } = mountWith({
+      look: "constellation",
+      heading: "none",
+      ownClose: false,
+      mount: (ctx) => ({
+        add: (card) => {
+          const node = ctx.el("div")
+          const words = ctx.el("p", null, card.text)
+
+          node.dataset.wallCard = card.id
+          words.dataset.wallText = ""
+          words.style.fontSize = "28px"
+          node.append(words)
+          ctx.root.append(node)
+        },
+      }),
+    })
+    const stage = root.parentElement
+    const words = () => root.querySelector<HTMLElement>("[data-wall-text]")
+
+    if (!stage) {
+      throw new Error("The layer has no stage.")
+    }
+
+    look.add(
+      { id: "c1", n: 1, text: "x", group: null, name: null, at: "" },
+      true,
+    )
+    stage.getBoundingClientRect = () => rect([0, 0, 1920, 1080])
+
+    const marked = words()
+
+    if (!marked) {
+      throw new Error("The look marked no words.")
+    }
+
+    // The node itself is an anchor with no size; its words have one.
+    marked.getBoundingClientRect = () => rect([600, 300, 384, 64])
+
+    expect(look.place("c1")).toEqual({
+      left: 600,
+      top: 300,
+      width: 384,
+      height: 64,
+      font: 28,
+    })
+  })
+
+  it("asks a look that moves its cards where one comes to rest", () => {
+    const rest = { left: 1, top: 2, width: 3, height: 4 }
+    const { look } = mountWith({
+      look: "columns",
+      heading: "compact",
+      ownClose: false,
+      mount: () => ({
+        place: (id) => (id === "c1" ? rest : null),
+      }),
+    })
+
+    expect(look.place("c1")).toEqual(rest)
+    expect(look.place("c2")).toBeNull()
+  })
+
   it("keeps the stage up when a look fails, and says which", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined)
     const { look } = mountWith({

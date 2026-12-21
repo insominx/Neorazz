@@ -35,6 +35,7 @@
     "close": "Close the wall",
     "done": "Done",
     "looks": "Look",
+    "spotlight": "Spotlight",
     "remove": "Remove this idea",
     "closed_one": "The wall is closed · {{count}} idea",
     "closed_other": "The wall is closed · {{count}} ideas",
@@ -67,6 +68,11 @@
       "count_one": "{{count}} idea",
       "count_other": "{{count}} ideas",
       "closed": "Wall closed"
+    },
+    "spotlight": {
+      "label": "New idea",
+      "waiting_one": "New idea · {{count}} more waiting",
+      "waiting_other": "New idea · {{count}} more waiting"
     }
   }
 }

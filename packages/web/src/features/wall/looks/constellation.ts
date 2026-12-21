@@ -336,6 +336,8 @@ const mount = (ctx: LookContext): LookHandle => {
     const label = ctx.el("p", "wall-stars-label")
 
     node.dataset.wallCard = card.id
+    // Where the spotlight hands the idea's words over.
+    label.dataset.wallText = ""
     node.style.setProperty("--star", color)
     core.addEventListener("click", () => {
       ctx.requestPin(card.id)

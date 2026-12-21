@@ -95,6 +95,31 @@ describe("the columns look", () => {
     expect(pendingFrames()).toBe(0)
   })
 
+  it("says where a new idea will rest while it is still falling", () => {
+    const { look } = setup()
+
+    look.add(card("c1", { group: 1 }), false)
+
+    const falling = look.place("c1")
+    const stackY = document
+      .querySelector<HTMLElement>(".wall-cols")
+      ?.style.getPropertyValue("--stack-y")
+
+    expect(cardNodeOf("c1").style.transform).toBe("translateY(-4.00px)")
+    expect(falling).toEqual({
+      left: Number.parseFloat(column("1")?.style.left ?? ""),
+      top: Number.parseFloat(stackY ?? "") + 760,
+      width: Number.parseFloat(column("1")?.style.width ?? ""),
+      height: 0,
+      font: 28,
+    })
+
+    runFrames(2000)
+
+    expect(look.place("c1")).toEqual(falling)
+    expect(look.place("c2")).toBeNull()
+  })
+
   it("keeps every idea whole, turning a full column's pages", () => {
     // Each card 100 px tall: seven fit between the mouth and the floor.
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100)

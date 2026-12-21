@@ -185,6 +185,26 @@ describe("the Departure board look", () => {
     expect(shownIds().at(0)).toBe("c1")
   })
 
+  it("says where a new idea's words rest: the idea field of its rows", () => {
+    const { look } = setup()
+
+    look.add(card("c1"), true)
+    look.add(card("c2", { n: 2, text: LONG }), false)
+
+    const first = cardNodeOf("c2")
+    const idea = document.querySelector<HTMLElement>(".wall-board-label")
+
+    // The Japanese idea needs 69 flaps: two rows, from its first one down.
+    expect(look.place("c2")).toEqual({
+      left: Number.parseFloat(idea?.style.left ?? ""),
+      top: Number.parseFloat(first.style.top),
+      width: expect.any(Number) as number,
+      height: 2 * 34 + 2,
+      font: 28,
+    })
+    expect(look.place("c3")).toBeNull()
+  })
+
   it("turns to a new idea that lands on another page", () => {
     const { look } = setup({ reduced: true })
     const perPage = rows().length

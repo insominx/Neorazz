@@ -116,6 +116,10 @@ describe("the Live feed look", () => {
     expect(first.querySelector(".wall-feed-text")).toHaveTextContent(
       "More labs",
     )
+    // Where the spotlight hands the words over.
+    expect(first.querySelector("[data-wall-text]")).toHaveClass(
+      "wall-feed-text",
+    )
     expect(group).toHaveTextContent("Later")
     expect(group?.style.getPropertyValue("--group")).toBe("var(--rz-answer-b)")
     expect(first.querySelector(".wall-feed-name")).toHaveTextContent("Ada")

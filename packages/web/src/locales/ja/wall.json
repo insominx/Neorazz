@@ -35,6 +35,7 @@
     "close": "ウォールを締め切る",
     "done": "完了",
     "looks": "表示",
+    "spotlight": "スポットライト",
     "remove": "このアイデアを外す",
     "closed_other": "ウォールは閉じました · アイデア {{count}} 件",
     "outcome": {
@@ -65,6 +66,10 @@
       "time": "時刻",
       "count_other": "{{count}} 件",
       "closed": "受付終了"
+    },
+    "spotlight": {
+      "label": "新しいアイデア",
+      "waiting_other": "新しいアイデア · あと{{count}}件"
     }
   }
 }
