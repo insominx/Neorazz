@@ -127,6 +127,20 @@ const svgNode = <K extends keyof SVGElementTagNameMap>(
   return node
 }
 
+// A wall without groups draws one constellation. Its stars fill the sky from
+// the middle outwards, so the one before is often across the sky: each star
+// joins the nearest star that came before it instead, and the lines stay
+// short. A group's stars join the one before, as in the lab.
+const ONE_SKY = "all"
+
+const nearest = (star: Star, before: readonly Star[]) =>
+  before.reduce((best, other) =>
+    Math.hypot(other.x - star.x, other.y - star.y) <
+    Math.hypot(best.x - star.x, best.y - star.y)
+      ? other
+      : best,
+  )
+
 interface Star {
   card: LookCard
   // The group's index, or null for none.
@@ -303,7 +317,7 @@ const mount = (ctx: LookContext): LookHandle => {
 
   const chainOf = (kind: number | null) => {
     if (!ctx.groups.length) {
-      return "all"
+      return ONE_SKY
     }
 
     return kind === null ? null : String(kind)
@@ -525,12 +539,15 @@ const mount = (ctx: LookContext): LookHandle => {
 
     const wanted = new Map<string, readonly [Star, Star]>()
 
-    for (const chain of chains.values()) {
+    for (const [name, chain] of chains) {
       chain.sort((a, b) => a.card.n - b.card.n)
 
       for (let index = 1; index < chain.length; index += 1) {
         const newer = chain[index]
-        const older = chain[index - 1]
+        const older =
+          name === ONE_SKY
+            ? nearest(newer, chain.slice(0, index))
+            : chain[index - 1]
 
         wanted.set(`${newer.card.id}>${older.card.id}`, [newer, older])
       }

@@ -103,15 +103,22 @@
   transition: box-shadow 0.6s ease;
 }
 
-/* Which page a full column shows, under its floor. */
+/* Which page a full column shows, under its floor, on a dark pill so it
+   reads over any slide. */
 .wall-cols-pager {
   position: absolute;
-  right: 0;
-  top: 1016px;
+  left: 50%;
+  top: 1012px;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
+  border-radius: 999px;
+  background: rgba(6, 9, 15, 0.86);
   font: 600 22px/1 var(--font-mono);
   letter-spacing: 2px;
   font-variant-numeric: tabular-nums;
-  color: var(--c);
+  white-space: nowrap;
+  color: var(--rz-text-primary);
+  transform: translateX(-50%);
 }
 
 .wall-cols-card {
@@ -196,9 +203,18 @@
   display: grid;
 }
 
-/* The closed wall: the column most ideas went to is lit. */
+/* The closed wall: the column most ideas went to is lit, its count on a
+   pill of its colour. */
 .wall-cols-lead .wall-cols-name {
   text-shadow: 0 0 18px color-mix(in srgb, var(--c) 70%, transparent);
+}
+
+.wall-cols-lead .wall-cols-count {
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--c);
+  color: #0b0f17;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--c) 55%, transparent);
 }
 
 .wall-cols-lead .wall-cols-rule,

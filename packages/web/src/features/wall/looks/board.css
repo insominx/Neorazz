@@ -1,15 +1,14 @@
 /* Departure board (the lab's v07): a split-flap board in a framed housing.
-   Each flap is a dark tile split by a hinge, with an axle pin at each end of
-   the hinge; the hinge's gap cuts through the letter, as on a real board. A
-   wide letter (Japanese, an emoji) spans two flaps. `--pitch` is a flap's
-   pitch, for the wide letters. */
+   Each flap is a dark tile split by a hinge whose gap cuts through the
+   letter, as on a real board. A wide letter (Japanese, an emoji) spans two
+   flaps. The script sizes every run of flaps: `--pitch`, `--flap-w`,
+   `--flap-h` and `--flap-font` (board.ts, `FlapSize`). */
 
 .wall-board {
   position: absolute;
   inset: 0;
   --board-ink: #f3efe6;
   --board-dim: #b4bfcf;
-  --pitch: 24px;
 }
 
 /* The housing: a dark cabinet in a bezel, held by four screws. */
@@ -81,7 +80,7 @@
   position: absolute;
   top: 0;
   display: flex;
-  gap: 2px;
+  gap: calc(var(--pitch) - var(--flap-w));
 }
 
 /* One flap at rest: the upper half lit from above, the hinge's dark gap, the
@@ -90,10 +89,10 @@
   position: relative;
   flex: none;
   display: block;
-  width: 22px;
-  height: 40px;
-  border-radius: 4px;
-  font: 700 32px/40px var(--font-mono);
+  width: var(--flap-w);
+  height: var(--flap-h);
+  border-radius: calc(var(--flap-h) / 10);
+  font: 600 var(--flap-font) / var(--flap-h) var(--font-mono);
   font-style: normal;
   text-align: center;
   color: var(--board-ink);
@@ -114,27 +113,6 @@
     0 2px 3px rgba(0, 0, 0, 0.85);
 }
 
-/* The axle: a pin at each end of the hinge. */
-.wall-board-t::before,
-.wall-board-t::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  top: calc(50% - 3px);
-  width: 3px;
-  height: 6px;
-  border-radius: 1px;
-  background: #5c6370;
-}
-
-.wall-board-t::before {
-  left: -1px;
-}
-
-.wall-board-t::after {
-  right: -1px;
-}
-
 .wall-board-ch,
 .wall-board-h {
   position: absolute;
@@ -149,9 +127,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(50% - 1px);
-  height: 2px;
-  background: rgba(5, 6, 8, 0.85);
+  top: calc(50% - 0.5px);
+  height: 1px;
+  background: rgba(4, 5, 7, 0.7);
 }
 
 .wall-board-wide {
@@ -187,19 +165,6 @@
   backface-visibility: hidden;
 }
 
-/* The prompt, in bigger flaps. */
-.wall-board-title {
-  --pitch: 30px;
-}
-
-.wall-board-title .wall-board-t {
-  width: 28px;
-  height: 50px;
-  font-size: 40px;
-  line-height: 50px;
-  border-radius: 5px;
-}
-
 .wall-board-prompt {
   position: absolute;
   margin: 0;
@@ -229,7 +194,7 @@
 /* A row's rail: the recess its flaps sit in. */
 .wall-board-row {
   position: absolute;
-  height: 40px;
+  height: var(--flap-h);
 }
 
 .wall-board-row::before {
@@ -305,19 +270,6 @@
 [data-wall-stage][data-presenter] .wall-board-scrim,
 [data-wall-stage][data-presenter] .wall-board-big {
   cursor: pointer;
-}
-
-.wall-board-big-line {
-  gap: 3px;
-  --pitch: 44px;
-}
-
-.wall-board-big-line .wall-board-t {
-  width: 41px;
-  height: 76px;
-  font-size: 64px;
-  line-height: 76px;
-  border-radius: 7px;
 }
 
 .wall-board-gone {

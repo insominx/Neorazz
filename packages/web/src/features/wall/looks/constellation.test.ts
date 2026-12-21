@@ -31,6 +31,35 @@ const name = (label: string) =>
     (node) => node.textContent === label,
   )
 
+interface Spot {
+  x: number
+  y: number
+}
+
+const spotOf = (id: string): Spot => {
+  const star = cardNodeOf(id).querySelector<HTMLElement>(".wall-stars-star")
+
+  return {
+    x: parseFloat(star?.style.left ?? ""),
+    y: parseFloat(star?.style.top ?? ""),
+  }
+}
+
+const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y)
+
+// A line starts a little way out from its newer star, toward the older one.
+const lineEnds = () =>
+  [...lines()].map((line) => ({
+    from: {
+      x: Number(line.getAttribute("x1")),
+      y: Number(line.getAttribute("y1")),
+    },
+    to: {
+      x: Number(line.getAttribute("x2")),
+      y: Number(line.getAttribute("y2")),
+    },
+  }))
+
 const starTop = (id: string) =>
   parseFloat(
     cardNodeOf(id).querySelector<HTMLElement>(".wall-stars-star")?.style.top ??
@@ -93,6 +122,35 @@ describe("the Constellation look", () => {
     expect(cardNodeOf("c1").style.getPropertyValue("--star")).toBe(
       "var(--stars-neutral)",
     )
+  })
+
+  it("joins each star of the one constellation to the nearest star before it", () => {
+    const { look } = setup({ groups: [] })
+    const ids = ["c1", "c2", "c3", "c4", "c5", "c6", "c7"]
+
+    for (const [index, id] of ids.entries()) {
+      look.add(card(id, { n: index + 1 }), true)
+    }
+
+    const ends = lineEnds()
+
+    expect(ends).toHaveLength(ids.length - 1)
+
+    for (const [index, id] of ids.slice(1).entries()) {
+      const star = spotOf(id)
+      const closest = ids
+        .slice(0, index + 1)
+        .map(spotOf)
+        .reduce((best, other) =>
+          apart(other, star) < apart(best, star) ? other : best,
+        )
+
+      expect(
+        ends.some(
+          ({ from, to }) => apart(from, star) < 12 && apart(to, closest) < 12,
+        ),
+      ).toBe(true)
+    }
   })
 
   it("keeps ideas sent without a group out of the constellations", () => {

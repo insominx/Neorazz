@@ -14,22 +14,28 @@ import type {
 // seconds. The board draws the prompt itself, in flaps, and its own closed
 // sign.
 //
-// Bigger and more physical than the lab's, as the presenter asked: larger
-// flaps with a hinge gap and axle pins, rows on rails in a framed housing, and
-// a flap that lands with a small bounce. An idea longer than the idea column
-// carries on in the row below; a wide letter (Japanese, an emoji) takes two
-// flaps.
+// More physical than the lab's, as the presenter asked: flaps split by a
+// hinge, rows on rails in a framed housing, and a flap that lands with a small
+// bounce. An idea longer than the idea column carries on in the row below; a
+// wide letter (Japanese, an emoji) takes two flaps.
 
-// A row's flaps: pitch, width and height, and the letter size.
-const P = 24
-const TW = 22
-const TH = 40
-const ROW_GAP = 8
-const RP = TH + ROW_GAP
-// The title's flaps.
-const TP = 30
-const TTW = 28
-const TTH = 50
+// A flap's pitch, width, height and letter size, and the gap between lines.
+interface FlapSize {
+  pitch: number
+  width: number
+  height: number
+  font: number
+  gap: number
+}
+
+// A row's flaps, the title's, and the enlarged display's. A row keeps the
+// lab's size, the room's smallest readable letters, so a 60-letter idea fits
+// one row and 24 ideas one board; bigger flaps wrap ideas onto second rows and
+// page sooner (task 0018's decision page, D6).
+const ROW: FlapSize = { pitch: 20, width: 18, height: 34, font: 28, gap: 2 }
+const TITLE: FlapSize = { pitch: 24, width: 22, height: 40, font: 32, gap: 6 }
+const BIG: FlapSize = { pitch: 44, width: 41, height: 76, font: 64, gap: 8 }
+const ROW_PITCH = ROW.height + ROW.gap
 const X0 = 80
 const X1 = 1840
 const TITLE_Y = 36
@@ -39,10 +45,8 @@ const GROUP_CELLS = 8
 // A flap: half the time for its top half to fall, half for its back to land.
 const FOLD = 120
 const PAGE_MS = 12_000
-// The enlarged display: letters per line, and the pitch of its flaps.
+// The enlarged display's letters per line.
 const BIG_CELLS = 22
-const BIG_P = 44
-const BIG_TH = 76
 // Times that show how wide the room's clock can be.
 const SAMPLE_TIMES = [
   "2026-01-01T00:00:00",
@@ -62,6 +66,14 @@ const INK = "var(--board-ink)"
 const DIM = "var(--board-dim)"
 const NAME = "var(--rz-brand)"
 const SIGN = "var(--rz-brand)"
+
+// The flaps of a field take their size from the nearest of these.
+const sizeFlaps = (el: HTMLElement, size: FlapSize) => {
+  el.style.setProperty("--pitch", `${size.pitch}px`)
+  el.style.setProperty("--flap-w", `${size.width}px`)
+  el.style.setProperty("--flap-h", `${size.height}px`)
+  el.style.setProperty("--flap-font", `${size.font}px`)
+}
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })
 
@@ -167,6 +179,15 @@ interface Field {
   tiles: Tile[]
 }
 
+type FieldKind = "idea" | "from" | "group" | "time"
+
+interface Column {
+  kind: FieldKind
+  cells: number
+  label: string
+  x: number
+}
+
 interface Item {
   card: LookCard
   lines: string[][]
@@ -237,6 +258,8 @@ const mount = (ctx: LookContext): LookHandle => {
     layer.classList.add("wall-board-reduced")
   }
 
+  sizeFlaps(layer, ROW)
+
   // The housing's four screws.
   for (const corner of ["tl", "tr", "bl", "br"]) {
     panel.append(ctx.el("i", `wall-board-screw wall-board-screw-${corner}`))
@@ -276,11 +299,15 @@ const mount = (ctx: LookContext): LookHandle => {
 
   const makeField = (
     parent: HTMLElement,
-    size: number,
-    className = "",
+    count: number,
+    look?: { className: string; size: FlapSize },
   ): Field => {
-    const el = ctx.el("div", `wall-board-f ${className}`.trim())
-    const tiles = Array.from({ length: size }, () => makeTile(el))
+    const el = ctx.el("div", `wall-board-f ${look?.className ?? ""}`.trim())
+    const tiles = Array.from({ length: count }, () => makeTile(el))
+
+    if (look) {
+      sizeFlaps(el, look.size)
+    }
 
     el.setAttribute("aria-hidden", "true")
     parent.append(el)
@@ -484,33 +511,42 @@ const mount = (ctx: LookContext): LookHandle => {
     }
   }
 
-  // ---- The board's fields, sized for the room's words.
+  // ---- The board's fields, sized for the room's words. A wall without
+  // groups has no group column, and its ideas get the room.
   const timeCells = Math.max(
     5,
     ...SAMPLE_TIMES.map((iso) => cellsOf(ctx.text.time(iso)).length),
   )
-  const places = Math.floor((X1 - X0 + (P - TW)) / P)
-  const ideaCells = places - (FROM_CELLS + GROUP_CELLS + timeCells + 3)
-  const fieldAt = (place: number) => X0 + place * P
-  const fields = [
-    { cells: ideaCells, x: fieldAt(0), label: ctx.text.board.idea },
-    {
-      cells: FROM_CELLS,
-      x: fieldAt(ideaCells + 1),
-      label: ctx.text.board.from,
-    },
-    {
-      cells: GROUP_CELLS,
-      x: fieldAt(ideaCells + FROM_CELLS + 2),
-      label: ctx.text.board.group,
-    },
-    {
-      cells: timeCells,
-      x: fieldAt(ideaCells + FROM_CELLS + GROUP_CELLS + 3),
-      label: ctx.text.board.time,
-    },
+  const spare = ROW.pitch - ROW.width
+  const places = Math.floor((X1 - X0 + spare) / ROW.pitch)
+  const fieldAt = (place: number) => X0 + place * ROW.pitch
+  const others: Array<Omit<Column, "x">> = [
+    { kind: "from", cells: FROM_CELLS, label: ctx.text.board.from },
+    ...(ctx.groups.length
+      ? [
+          {
+            kind: "group" as const,
+            cells: GROUP_CELLS,
+            label: ctx.text.board.group,
+          },
+        ]
+      : []),
+    { kind: "time", cells: timeCells, label: ctx.text.board.time },
   ]
-  const right = fieldAt(places) - (P - TW)
+  const ideaCells =
+    places - others.reduce((sum, field) => sum + field.cells + 1, 0)
+  const fields: Column[] = []
+
+  for (const field of [
+    { kind: "idea" as const, cells: ideaCells, label: ctx.text.board.idea },
+    ...others,
+  ]) {
+    const place = fields.reduce((sum, done) => sum + done.cells + 1, 0)
+
+    fields.push({ ...field, x: fieldAt(place) })
+  }
+
+  const right = fieldAt(places) - spare
 
   // ---- The title: the prompt in big flaps, and the count and the closed
   // sign at the right of its first line.
@@ -520,21 +556,25 @@ const mount = (ctx: LookContext): LookHandle => {
     ),
   )
   const signCells = cellsOf(upper(ctx.text.board.closed)).length
-  const countX = right - countCells * P + (P - TW)
-  const signX = countX - (signCells + 1) * P
-  const countY = TITLE_Y + (TTH - TH) / 2
+  const countX = right - countCells * ROW.pitch + spare
+  const signX = countX - (signCells + 1) * ROW.pitch
+  const countY = TITLE_Y + (TITLE.height - ROW.height) / 2
+  const titleSpare = TITLE.pitch - TITLE.width
   const titleLines = wrapCells(cellsOf(ctx.prompt), [
-    Math.max(1, Math.floor((signX - P - X0) / TP)),
-    Math.floor((right - X0 + (TP - TTW)) / TP),
+    Math.max(1, Math.floor((signX - ROW.pitch - X0) / TITLE.pitch)),
+    Math.floor((right - X0 + titleSpare) / TITLE.pitch),
   ])
   let titleHeight = 0
 
   if (titleLines.length <= 2) {
     for (const [index, line] of titleLines.entries()) {
-      const field = makeField(layer, line.length, "wall-board-title")
+      const field = makeField(layer, line.length, {
+        className: "wall-board-title",
+        size: TITLE,
+      })
 
       field.el.style.left = `${X0}px`
-      field.el.style.top = `${TITLE_Y + index * (TTH + 6)}px`
+      field.el.style.top = `${TITLE_Y + index * (TITLE.height + TITLE.gap)}px`
       turn(
         field.tiles,
         { cells: line, colors: INK },
@@ -542,7 +582,7 @@ const mount = (ctx: LookContext): LookHandle => {
       )
     }
 
-    titleHeight = titleLines.length * (TTH + 6) - 6
+    titleHeight = titleLines.length * (TITLE.height + TITLE.gap) - TITLE.gap
   } else {
     // A prompt too long for two lines of flaps is printed instead.
     const prompt = ctx.el("p", "wall-board-prompt", ctx.prompt)
@@ -550,10 +590,10 @@ const mount = (ctx: LookContext): LookHandle => {
     prompt.setAttribute("aria-hidden", "true")
     prompt.style.left = `${X0}px`
     prompt.style.top = `${TITLE_Y}px`
-    prompt.style.width = `${signX - P - X0}px`
+    prompt.style.width = `${signX - ROW.pitch - X0}px`
     layer.append(prompt)
     ctx.fit(prompt, { min: 24, max: 40 })
-    titleHeight = 2 * TTH + 6
+    titleHeight = 2 * TITLE.height + TITLE.gap
   }
 
   const signField = makeField(layer, signCells)
@@ -566,7 +606,10 @@ const mount = (ctx: LookContext): LookHandle => {
 
   const labelY = TITLE_Y + titleHeight + 20
   const rowsTop = labelY + 32
-  const rowCount = Math.max(1, Math.floor((BOTTOM - rowsTop + ROW_GAP) / RP))
+  const rowCount = Math.max(
+    1,
+    Math.floor((BOTTOM - rowsTop + ROW.gap) / ROW_PITCH),
+  )
 
   for (const field of fields) {
     const label = ctx.el("p", "wall-board-label", field.label)
@@ -579,7 +622,7 @@ const mount = (ctx: LookContext): LookHandle => {
   // Which page shows, at the end of the idea column's label.
   const pager = ctx.el("p", "wall-board-label wall-board-pager")
 
-  pager.style.right = `${ctx.W - (fields[0].x + ideaCells * P - (P - TW))}px`
+  pager.style.right = `${ctx.W - (fields[0].x + ideaCells * ROW.pitch - spare)}px`
   pager.style.top = `${labelY}px`
   pager.hidden = true
   layer.append(pager)
@@ -597,7 +640,7 @@ const mount = (ctx: LookContext): LookHandle => {
     const slot: Slot = { el, tiles: [], remove, reader, item: null, line: 0 }
 
     el.style.left = `${X0 - 10}px`
-    el.style.top = `${rowsTop + row * RP}px`
+    el.style.top = `${rowsTop + row * ROW_PITCH}px`
     el.style.width = `${right - X0 + 20}px`
 
     for (const field of fields) {
@@ -645,20 +688,26 @@ const mount = (ctx: LookContext): LookHandle => {
     const label =
       first && group ? clip(cellsOf(upper(group.label)), GROUP_CELLS) : []
     const time = first ? cellsOf(ctx.text.time(card.at)) : []
-    const cells = [
-      ...padEnd(item.lines.at(line) ?? [], ideaCells),
-      ...padEnd(name, FROM_CELLS),
-      ...padEnd(label, GROUP_CELLS),
-      ...padStart(clip(time, timeCells), timeCells),
-    ]
-    const colors = [
-      ...blank(ideaCells).map(() => INK),
-      ...blank(FROM_CELLS).map(() => NAME),
-      ...blank(GROUP_CELLS).map(() => group?.color ?? INK),
-      ...blank(timeCells).map(() => DIM),
-    ]
+    const parts: Readonly<
+      Record<FieldKind, { cells: string[]; color: string }>
+    > = {
+      idea: { cells: padEnd(item.lines.at(line) ?? [], ideaCells), color: INK },
+      from: { cells: padEnd(name, FROM_CELLS), color: NAME },
+      group: {
+        cells: padEnd(label, GROUP_CELLS),
+        color: group?.color ?? INK,
+      },
+      time: {
+        cells: padStart(clip(time, timeCells), timeCells),
+        color: DIM,
+      },
+    }
+    const shown = fields.map(({ kind }) => parts[kind])
 
-    return { cells, colors }
+    return {
+      cells: shown.flatMap((part) => part.cells),
+      colors: shown.flatMap((part) => part.cells.map(() => part.color)),
+    }
   }
 
   const showRow = (
@@ -836,9 +885,9 @@ const mount = (ctx: LookContext): LookHandle => {
     const { card } = item
     const group = ctx.group(card.group)
     const lines = wrapCells(cellsOf(card.text), [BIG_CELLS])
-    const footY = 48 + lines.length * (BIG_TH + 8) - 8 + 30
-    const width = BIG_CELLS * BIG_P - 3 + 96
-    const height = footY + TH + 48
+    const footY = 48 + lines.length * (BIG.height + BIG.gap) - BIG.gap + 30
+    const width = BIG_CELLS * BIG.pitch - (BIG.pitch - BIG.width) + 96
+    const height = footY + ROW.height + 48
     const scrim = ctx.el("div", "wall-board-scrim")
     const big = ctx.el("div", "wall-board-big")
     const close = () => {
@@ -856,10 +905,13 @@ const mount = (ctx: LookContext): LookHandle => {
     big.addEventListener("click", close)
 
     for (const [index, line] of lines.entries()) {
-      const field = makeField(big, BIG_CELLS, "wall-board-big-line")
+      const field = makeField(big, BIG_CELLS, {
+        className: "wall-board-big-line",
+        size: BIG,
+      })
 
       field.el.style.left = "48px"
-      field.el.style.top = `${48 + index * (BIG_TH + 8)}px`
+      field.el.style.top = `${48 + index * (BIG.height + BIG.gap)}px`
 
       for (const tile of field.tiles) {
         tile.perspective = 320
@@ -897,7 +949,7 @@ const mount = (ctx: LookContext): LookHandle => {
 
       field.el.style.left = `${footX}px`
       field.el.style.top = `${footY}px`
-      footX += (part.cells.length + 1) * P
+      footX += (part.cells.length + 1) * ROW.pitch
       shown.tiles.push(...field.tiles)
       turn(
         field.tiles,

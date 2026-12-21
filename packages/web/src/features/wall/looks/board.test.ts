@@ -48,6 +48,11 @@ const fieldText = (field: Element | undefined) =>
     .join("")
     .trim()
 
+// An idea too long for one row: a row holds any 60 letters, but a wide letter
+// (Japanese, an emoji) takes two flaps. With its spaces this needs 69.
+const LONG =
+  "日本語のアイデア 毎週のラボを短くして 最初にデモを見せて 最後にクイズ"
+
 // The title's flaps, the count and the closed sign are the layer's own
 // fields; the count is the last of them and the sign the one before.
 const topFields = () => [
@@ -90,22 +95,45 @@ describe("the Departure board look", () => {
     )
   })
 
-  it("carries a long idea on in the row below", () => {
-    const { look } = setup()
-    const text =
-      "Short labs every week with a demo first and a quiz at the very end"
+  it("has no group column when the wall has no groups, and gives its ideas the room", () => {
+    const grouped = setup()
+    const labels = () =>
+      [...document.querySelectorAll(".wall-board-label")].map(
+        (label) => label.textContent,
+      )
+    const ideaWidth = () =>
+      rows()[0].querySelectorAll(":scope > .wall-board-f")[0].children.length
 
-    look.add(card("c1", { text }), true)
+    expect(labels()).toContain("Group")
+
+    const withGroups = ideaWidth()
+
+    grouped.look.destroy()
+    setup({ groups: [] })
+
+    expect(labels()).not.toContain("Group")
+    expect(ideaWidth()).toBeGreaterThan(withGroups)
+  })
+
+  it("carries an idea too long for its row on in the row below", () => {
+    const { look } = setup()
+
+    look.add(card("c1", { text: LONG }), true)
 
     const [first, second] = rows()
 
     expect(first).toHaveAttribute("data-wall-card", "c1")
     expect(second).not.toHaveAttribute("data-wall-card")
-    // The idea's column on each row.
+    // The idea's column on each row, without the blank second flap of each
+    // wide letter.
     const idea = (row: Element | undefined) =>
-      fieldText(row?.querySelector(".wall-board-f") ?? undefined)
+      fieldText(row?.querySelector(".wall-board-f") ?? undefined).replace(
+        /\s/gu,
+        "",
+      )
 
-    expect(`${idea(first)} ${idea(second)}`).toBe(text)
+    expect(idea(second)).toBe("最後にクイズ")
+    expect(`${idea(first)}${idea(second)}`).toBe(LONG.replace(/\s/gu, ""))
   })
 
   it("flips a new row's letters into place", () => {
@@ -134,19 +162,24 @@ describe("the Departure board look", () => {
 
   it("turns to the next page every 12 seconds past one board of ideas", () => {
     const { look } = setup({ reduced: true })
+    const perPage = rows().length
 
-    for (let n = 1; n <= 25; n += 1) {
+    for (let n = 1; n <= perPage + 3; n += 1) {
       look.add(card(`c${n}`, { n }), true)
     }
 
-    expect(shownIds()).toHaveLength(19)
+    expect(shownIds()).toHaveLength(perPage)
     expect(shownIds().at(0)).toBe("c1")
     expect(document.querySelector(".wall-board-pager")).toHaveTextContent(
       "1 / 2",
     )
 
     vi.advanceTimersByTime(12_000)
-    expect(shownIds()).toEqual(["c20", "c21", "c22", "c23", "c24", "c25"])
+    expect(shownIds()).toEqual([
+      `c${perPage + 1}`,
+      `c${perPage + 2}`,
+      `c${perPage + 3}`,
+    ])
 
     vi.advanceTimersByTime(12_000)
     expect(shownIds().at(0)).toBe("c1")
@@ -154,13 +187,14 @@ describe("the Departure board look", () => {
 
   it("turns to a new idea that lands on another page", () => {
     const { look } = setup({ reduced: true })
+    const perPage = rows().length
 
-    for (let n = 1; n <= 19; n += 1) {
+    for (let n = 1; n <= perPage; n += 1) {
       look.add(card(`c${n}`, { n }), true)
     }
 
-    look.add(card("c20", { n: 20 }), false)
-    expect(shownIds()).toEqual(["c20"])
+    look.add(card("next", { n: perPage + 1 }), false)
+    expect(shownIds()).toEqual(["next"])
   })
 
   it("moves every row below a removed idea up", () => {
@@ -179,12 +213,7 @@ describe("the Departure board look", () => {
   it("asks to remove an idea from its row's control, and to enlarge it from any of its rows", () => {
     const { look, requestRemove, requestPin } = setup()
 
-    look.add(
-      card("c1", {
-        text: "Short labs every week with a demo first and a quiz at the very end",
-      }),
-      true,
-    )
+    look.add(card("c1", { text: LONG }), true)
 
     const remove =
       cardNodeOf("c1").querySelector<HTMLButtonElement>("[data-wall-remove]")

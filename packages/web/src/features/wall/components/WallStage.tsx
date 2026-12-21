@@ -125,7 +125,7 @@ const WallStage = ({
     const { view: wall, presenter: controls, t: translate } = latest.current
     const head = heading.current
     const clock = new Intl.DateTimeFormat(language, {
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
     })
     const text: LookText = {
