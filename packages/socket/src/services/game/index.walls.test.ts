@@ -1,6 +1,7 @@
 import { EVENTS } from "@razzia/common/constants"
 import type { GameResult, LectureState, Quizz } from "@razzia/common/types/game"
 import type { Server, Socket } from "@razzia/common/types/game/socket"
+import { STATUS } from "@razzia/common/types/game/status"
 import type { PollWithId } from "@razzia/common/types/poll"
 import type {
   WallHostView,
@@ -160,6 +161,22 @@ const phoneViews = (setup: Setup, socketId: string) =>
 
 const lectureStates = (setup: Setup) =>
   to(setup, "manager", EVENTS.MANAGER.LECTURE_STATE) as LectureState[]
+
+// The quiz screens a phone was sent, by name.
+const screens = (setup: Setup, socketId: string) =>
+  (
+    to(setup, socketId, EVENTS.GAME.STATUS) as Array<{
+      name: string
+      data: unknown
+    }>
+  ).map(({ name }) => name)
+
+const playToPodium = async (setup: Setup) => {
+  await playToResults(setup, 0)
+  await playToResults(setup, 1)
+  expect(setup.game.finish(setup.manager)).toBe("accepted")
+  await vi.advanceTimersByTimeAsync(60_000)
+}
 
 const playToResults = async (setup: Setup, index: number) => {
   expect(setup.game.playQuestion(setup.manager, index)).toBe("accepted")
@@ -353,6 +370,45 @@ describe("Game: a wall holds the room", () => {
     expect(setup.game.startWall(setup.manager, WALL)).toBe("accepted")
     expect(to(setup, "manager", EVENTS.POLL.STATE)).toEqual([null])
     expect(lastHost(setup)?.id).toBe("shelf")
+  })
+
+  it("keeps a closed poll from opening again over an open wall, and gives way to it once closed", () => {
+    const setup = createGame()
+
+    setup.game.startInlinePoll(setup.manager, POLL)
+    setup.game.closePoll(setup.manager)
+    setup.game.startWall(setup.manager, WALL)
+
+    expect(setup.game.reopenInlinePoll(setup.manager, POLL.id)).toBe("busy")
+    expect(lastHost(setup)?.phase).toBe("open")
+
+    setup.game.closeWall(setup.manager)
+
+    expect(setup.game.reopenInlinePoll(setup.manager, POLL.id)).toBe("accepted")
+    expect(lastHost(setup)).toBeNull()
+    expect(phoneViews(setup, "zelda-sock").at(-1)).toBeNull()
+  })
+
+  it("rests the phones' final places for a wall after the podium, until it leaves", async () => {
+    const setup = createGame()
+
+    await playToPodium(setup)
+    expect(screens(setup, "zelda-sock").at(-1)).toBe(STATUS.FINISHED)
+
+    setup.game.startWall(setup.manager, WALL)
+    expect(screens(setup, "zelda-sock").at(-1)).toBe(STATUS.WAIT)
+
+    // The deck shows the host page for the wall: no final place under it.
+    setup.game.showStandings(setup.manager, true)
+    expect(screens(setup, "zelda-sock").at(-1)).toBe(STATUS.WAIT)
+
+    setup.game.closeWall(setup.manager)
+    setup.game.showStandings(setup.manager, true)
+    expect(screens(setup, "zelda-sock").at(-1)).toBe(STATUS.WAIT)
+
+    setup.game.dismissWall(setup.manager)
+    setup.game.showStandings(setup.manager, true)
+    expect(screens(setup, "zelda-sock").at(-1)).toBe(STATUS.FINISHED)
   })
 
   it("replaces a closed wall with the next one in one step", () => {
@@ -643,6 +699,21 @@ describe("Game: the record", () => {
       gameSubject: "Moon",
       walls: [{ id: "shelf", cards: [{ text: ZELDA_TEXT, name: "Zelda" }] }],
     })
+  })
+
+  it("takes nothing more once the room has closed", () => {
+    const setup = createGame()
+
+    setup.game.startWall(setup.manager, WALL)
+    setup.send(setup.zelda, ZELDA_TEXT)
+    setup.game.close("errors:game.managerDisconnected")
+    setup.save.mockClear()
+
+    expect(setup.send(setup.bob, BOB_TEXT)).toBe("closed")
+    expect(setup.save).not.toHaveBeenCalled()
+
+    setup.game.syncWall(setup.manager)
+    expect(to(setup, "socket:manager", EVENTS.WALL.HOST)).toEqual([null])
   })
 
   it("keeps a record id for the records page, and none before the first wall", () => {

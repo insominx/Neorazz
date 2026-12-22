@@ -55,6 +55,8 @@ export interface WallRemoveResult {
 interface Seat {
   // The seat's card on the wall, or null before its first send.
   cardId: string | null
+  // The ids of the cards its later sends replaced (at most `PER_SEAT`).
+  replaced: string[]
   mine: WallMine | null
   sends: number
   lastAt: number
@@ -307,25 +309,30 @@ export class WallManager {
   }
 
   // A removed card leaves the wall and the record. Its seat cannot send to
-  // this wall again, open or closed.
-  remove(cardId: unknown): WallRemoveResult {
+  // this wall again, open or closed. A card its author replaced while the
+  // presenter's click was on its way stands for the seat's card now, so
+  // sending again never outruns a removal.
+  remove(target: unknown): WallRemoveResult {
     const { stage } = this
 
     if (!stage) {
       return { outcome: "none" }
     }
 
-    if (typeof cardId !== "string") {
+    if (typeof target !== "string") {
       return { outcome: "invalid" }
     }
 
+    const author = [...stage.seats].find(
+      ([, seat]) => seat.cardId === target || seat.replaced.includes(target),
+    )
+    const cardId = author?.[1].cardId ?? target
     const index = stage.cards.findIndex((card) => card.id === cardId)
 
     if (index < 0) {
       return { outcome: "notFound" }
     }
 
-    const author = [...stage.seats].find(([, seat]) => seat.cardId === cardId)
     const authorClientId = author?.[0]
 
     if (author) {
@@ -457,6 +464,10 @@ export class WallManager {
 
     stage.seats.set(sender.clientId, {
       cardId: card.id,
+      replaced: [
+        ...(seat?.replaced ?? []),
+        ...(replaced === null ? [] : [replaced]),
+      ],
       mine: {
         text: cleaned,
         ...(groupIndex === undefined ? {} : { group: groupIndex }),

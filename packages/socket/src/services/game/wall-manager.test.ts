@@ -532,6 +532,35 @@ describe("WallManager: removing", () => {
     expect(send(ZELDA, "Sorry").outcome).toBe("removed")
   })
 
+  it("takes the author's newest card down when they sent again before the click landed", () => {
+    const { wall, send, later, saves } = setup()
+
+    wall.start(definition())
+    send(BOB, "Mine stays")
+    send(ZELDA, "Something rude")
+
+    const clicked = wall.hostView()?.cards.at(-1)?.id
+
+    later(2_000)
+    send(ZELDA, "Something ruder")
+    later(2_000)
+    send(ZELDA, "Rudest")
+
+    expect(wall.remove(clicked)).toEqual({
+      outcome: "accepted",
+      authorClientId: "zelda-client",
+    })
+    expect(wall.hostView()?.cards.map(({ text }) => text)).toEqual([
+      "Mine stays",
+    ])
+    expect(saves.mock.calls.at(-1)?.[0].walls[0].cards).toHaveLength(1)
+
+    later(2_000)
+    expect(send(ZELDA, "Again").outcome).toBe("removed")
+    // Its card is gone: the same click again finds nothing.
+    expect(wall.remove(clicked).outcome).toBe("notFound")
+  })
+
   it("clears the pin of a removed card", () => {
     const { wall, send } = setup()
 
