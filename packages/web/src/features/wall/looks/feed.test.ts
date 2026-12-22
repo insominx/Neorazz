@@ -341,6 +341,40 @@ describe("the Live feed look", () => {
     expect(rollY()).not.toBe(held)
   })
 
+  it("rolls to an idea the presenter tabs to off the slide, and not to one that shows", () => {
+    layOutCredits()
+
+    const { look } = setup()
+
+    mounted = look
+
+    for (let n = 1; n <= 12; n += 1) {
+      look.add(card(`c${n}`, { text: `Idea ${n}` }), true)
+    }
+
+    look.setPresenter(true)
+    look.setClosed(true, 12)
+
+    const focus = (id: string) => {
+      document
+        .querySelector<HTMLElement>(
+          `.wall-feed-copy:not([aria-hidden]) [data-wall-remove="${id}"]`,
+        )
+        ?.focus()
+    }
+
+    focus("c3")
+    expect(rollY()).toBe("translateY(330.0px)")
+
+    // The tenth sits 900 px down the roll.
+    focus("c10")
+    expect(rollY()).toBe("translateY(-570.0px)")
+
+    // Back to one that has rolled past the top.
+    focus("c2")
+    expect(rollY()).toBe("translateY(230.0px)")
+  })
+
   it("turns through every idea a page at a time under reduced motion", () => {
     layOutCredits()
 

@@ -9,7 +9,10 @@
   width: 1920px;
   height: 1080px;
   transform-origin: 0 0;
+  /* Clipped, not hidden: a hidden box still scrolls to a control that takes the
+     focus below its edge, and nothing would scroll the slide back. */
   overflow: hidden;
+  overflow: clip;
   font-family: var(--font-display);
   color: var(--rz-text-primary);
   -webkit-font-smoothing: antialiased;

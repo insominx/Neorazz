@@ -685,6 +685,19 @@ const mount = (ctx: LookContext): LookHandle => {
     roll.roll.style.transform = `translateY(${roll.y.toFixed(1)}px)`
   }
 
+  // Brings an idea of the first copy to where the roll starts, unless all of it
+  // already shows.
+  const reveal = (roll: Credits, credit: HTMLElement) => {
+    const top = roll.y + credit.offsetTop
+
+    if (top >= rollStart && top + credit.offsetHeight <= PAGE_BOTTOM) {
+      return
+    }
+
+    roll.y = rollStart - credit.offsetTop
+    roll.roll.style.transform = `translateY(${roll.y.toFixed(1)}px)`
+  }
+
   const closeCredits = (now: boolean) => {
     if (!credits) {
       return
@@ -739,6 +752,22 @@ const mount = (ctx: LookContext): LookHandle => {
     })
     roll.addEventListener("pointerleave", () => {
       shown.hovered = false
+    })
+    // A press never takes the focus: it would hold the roll after the pointer
+    // has gone.
+    roll.addEventListener("mousedown", (event) => {
+      event.preventDefault()
+    })
+    // Tabbed to an idea that is off the slide: the roll goes to it.
+    roll.addEventListener("focusin", ({ target }) => {
+      const credit =
+        target instanceof HTMLElement
+          ? target.closest<HTMLElement>(".wall-feed-credit")
+          : null
+
+      if (credit && !ctx.reduced) {
+        reveal(shown, credit)
+      }
     })
     credits = shown
     fillRoll(shown)

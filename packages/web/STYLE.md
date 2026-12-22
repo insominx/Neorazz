@@ -411,7 +411,8 @@ reference for how a look should read.
 - **The presenter's controls (Q).** A look picker (Columns only with groups),
   the Spotlight switch and Close or Done sit at the top left; every answer gets
   a take-down button, and a click enlarges one (pin), closed or open. The
-  closed feed's credits hold still under the presenter's pointer.
+  closed feed's credits hold still under the presenter's pointer, and roll to an
+  answer reached with Tab.
 - **Reduced motion.** Each look drops its glides, falls and flips and sets
   answers in place, and the closed feed turns its credits a page at a time; the
   spotlight shows the answer with no wipe and no flight,
