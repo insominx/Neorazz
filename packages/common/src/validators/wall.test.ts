@@ -72,6 +72,37 @@ describe("cleanWallText", () => {
     expect(cleanWallText(["idea"])).toBeNull()
   })
 
+  it("refuses what would go up as an empty card", () => {
+    // A joiner, the Hangul fillers, the blank Braille pattern, a lone accent.
+    for (const code of [0x200d, 0x3164, 0x115f, 0xffa0, 0x2800, 0x301]) {
+      expect(cleanWallText(String.fromCodePoint(code))).toBeNull()
+    }
+
+    expect(cleanWallText(`${ZWJ} ${String.fromCodePoint(0x3164)}`)).toBeNull()
+  })
+
+  it("takes a card that is one symbol or one emoji", () => {
+    for (const text of ["?", "7", "+", "👍🏽", "❤️", "1️⃣"]) {
+      expect(cleanWallText(text)).toBe(text)
+    }
+  })
+
+  it("keeps the marks a script needs, and drops a tower of them", () => {
+    const accent = String.fromCodePoint(0x301)
+    const hebrew = "שָּׁ"
+    const vietnamese = "Tiếng Việt".normalize("NFD")
+
+    expect(cleanWallText(hebrew)).toBe(hebrew)
+    expect(cleanWallText(vietnamese)).toBe(vietnamese)
+    expect(cleanWallText(`a${accent.repeat(55)}b`)).toBe(
+      `a${accent.repeat(4)}b`,
+    )
+    // A joiner between them does not start a new tower.
+    expect(
+      cleanWallText(`a${`${accent.repeat(3)}${ZWJ}`.repeat(10)}`),
+    ).toHaveLength(5)
+  })
+
   it("refuses a huge string before cleaning it", () => {
     expect(cleanWallText(" ".repeat(WALL_LIMITS.RAW_TEXT + 1))).toBeNull()
   })

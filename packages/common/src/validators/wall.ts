@@ -46,19 +46,37 @@ const UNWANTED =
   // oxlint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000E-\u001F\u007F-\u009F\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069]/gu
 
+// Marks stacked on one letter past the fourth: they climb over the lines
+// above and below. No script needs more on a letter. The joiners count too, so
+// they cannot split a stack.
+const STACKED = /([\p{M}\u200C\u200D]{4})[\p{M}\u200C\u200D]+/gu
+
+// What draws nothing yet counts as a letter or a symbol: fillers, joiners and
+// the blank Braille pattern.
+const BLANK = /[\p{Default_Ignorable_Code_Point}\u2800]/gu
+const DRAWN = /[\p{L}\p{N}\p{P}\p{S}]/u
+
+const showsSomething = (text: string): boolean =>
+  DRAWN.test(text.replace(BLANK, ""))
+
 /**
  * One line of text as it is kept, or `null` when it cannot be one: not a
- * string, too long to read, empty or over `max` characters once cleaned.
- * Line breaks, tabs and runs of spaces become one space.
+ * string, too long to read, over `max` characters once cleaned, or with
+ * nothing in it that shows. Line breaks, tabs and runs of spaces become one
+ * space.
  */
 export const cleanWallLine = (raw: unknown, max: number): string | null => {
   if (typeof raw !== "string" || raw.length > WALL_LIMITS.RAW_TEXT) {
     return null
   }
 
-  const text = raw.replace(UNWANTED, "").replace(/\s+/gu, " ").trim()
+  const text = raw
+    .replace(UNWANTED, "")
+    .replace(STACKED, "$1")
+    .replace(/\s+/gu, " ")
+    .trim()
 
-  return text.length > 0 && text.length <= max ? text : null
+  return text.length <= max && showsSomething(text) ? text : null
 }
 
 /** A card's text: 1 to 60 characters on one line. */
