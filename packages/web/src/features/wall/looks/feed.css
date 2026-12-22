@@ -13,7 +13,9 @@
 .wall-feed-lines {
   position: absolute;
   inset: 0;
-  transition: opacity 0.6s ease;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s linear 0s;
   mask-image: linear-gradient(
     to bottom,
     transparent calc(196px + var(--feed-shift)),
@@ -21,9 +23,14 @@
   );
 }
 
+/* Hidden once it has faded, so its controls leave the tab order too. */
 .wall-feed-lines.away {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s linear 0.6s;
 }
 
 .wall-feed-line {
@@ -269,13 +276,34 @@
   width: 1400px;
 }
 
+/* With the host's controls up, each idea in the credits can be taken down or
+   enlarged. */
+[data-wall-stage][data-presenter] .wall-feed-credits.on .wall-feed-roll {
+  pointer-events: auto;
+}
+
+[data-wall-stage][data-presenter] .wall-feed-credit-text {
+  cursor: pointer;
+}
+
 .wall-feed-copy {
   padding-bottom: 150px;
 }
 
 .wall-feed-credit {
+  position: relative;
   margin: 0 0 48px;
   text-align: center;
+}
+
+.wall-feed-credit.off {
+  visibility: hidden;
+}
+
+.wall-feed-credit .wall-feed-remove {
+  position: absolute;
+  left: -64px;
+  top: 4px;
 }
 
 .wall-feed-credit-text {

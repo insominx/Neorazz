@@ -342,8 +342,11 @@ describe("the looks' kit", () => {
     )
 
     expect(root).toHaveTextContent("a card")
+    expect(vi.getTimerCount()).toBe(1)
 
     look.destroy()
+    // Cleared, not only ignored: a long wait holds nothing of a look gone.
+    expect(vi.getTimerCount()).toBe(0)
     vi.advanceTimersByTime(200)
     runFrame(16)
     hooks.remove?.()

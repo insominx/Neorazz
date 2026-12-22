@@ -18,7 +18,8 @@ const COLS = 4
 const ROWS = 7
 // The sky holds this many stars with their words. Past it, a new idea takes
 // the place of the oldest star of its own group, so each constellation keeps
-// its shape and the newest ideas stay up.
+// its shape and the newest ideas stay up. The idea the presenter has enlarged
+// never makes room, and one that made room comes back when a place frees up.
 const SLOT_COUNT = COLS * ROWS
 // The slot pitch across: a star and up to three lines of words.
 const PX = 440
@@ -296,6 +297,8 @@ const mount = (ctx: LookContext): LookHandle => {
   layer.append(dim, cam, measure)
   ctx.root.append(layer)
 
+  // Every idea on the wall, with or without a place on the sky.
+  const cards = new Map<string, LookCard>()
   // The stars on the sky, and the card on each slot.
   const stars = new Map<string, Star>()
   const taken: Array<string | null> = SLOTS.map(() => null)
@@ -304,6 +307,8 @@ const mount = (ctx: LookContext): LookHandle => {
   let stopFrames: (() => void) | null = null
   let pinned: string | null = null
   let big: Big | null = null
+  let dead = false
+  let refilling = false
 
   const labelTop = (star: Star) => Math.round(star.y - (FONT * LINE_HEIGHT) / 2)
 
@@ -832,9 +837,9 @@ const mount = (ctx: LookContext): LookHandle => {
   }
 
   // The sky is full: the oldest star of the new idea's group (or the oldest
-  // of all, when its group has none up) makes room.
+  // of all, when its group has none up) makes room, but never the pinned one.
   const makeRoom = (kind: number | null, now: boolean) => {
-    const shown = [...stars.values()]
+    const shown = [...stars.values()].filter(({ card }) => card.id !== pinned)
     const own = shown.filter((star) => star.kind === kind)
     const pool = own.length ? own : shown
     const oldest = pool.reduce<Star | null>(
@@ -847,45 +852,90 @@ const mount = (ctx: LookContext): LookHandle => {
     }
   }
 
+  // Gives an idea its place on the sky: a new one flies in, one that comes
+  // back fades in, and one that was already up is simply there.
+  const show = (card: LookCard, how: "fly" | "fade" | "still") => {
+    const quiet = how === "still" || ctx.reduced
+    const star = build(card)
+
+    if (!taken.includes(null)) {
+      makeRoom(star.kind, quiet)
+    }
+
+    const slot = pickSlot(star.kind)
+
+    if (slot < 0) {
+      return
+    }
+
+    const flies = !quiet && how === "fly"
+
+    // Hidden from the first style pass, so neither the words nor the star
+    // shows before the light arrives.
+    if (flies) {
+      star.star.classList.add("wall-stars-wait")
+      star.label.classList.add("wall-stars-wait")
+    }
+
+    stars.set(card.id, star)
+    cam.append(star.node)
+    place(star, slot)
+
+    if (flies) {
+      ignite(star)
+    } else if (!quiet) {
+      // After the star it takes over from has gone.
+      star.node.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 900,
+        delay: 600,
+        fill: "backwards",
+      })
+    }
+
+    syncLines(quiet ? null : star)
+    syncNames()
+    keepMoving()
+  }
+
+  // Free places go to the newest ideas that made room earlier. It waits for
+  // the change to finish: a changed idea is a removal and an arrival, and the
+  // arrival takes the place.
+  const refill = () => {
+    if (refilling) {
+      return
+    }
+
+    refilling = true
+    queueMicrotask(() => {
+      refilling = false
+
+      if (dead) {
+        return
+      }
+
+      const free = taken.filter((id) => id === null).length
+      const waiting = [...cards.values()]
+        .filter(({ id }) => !stars.has(id))
+        .sort((a, b) => b.n - a.n)
+
+      for (const card of waiting.slice(0, free)) {
+        show(card, "fade")
+      }
+    })
+  }
+
   return {
     add: (card, { instant }) => {
-      if (stars.has(card.id)) {
+      if (cards.has(card.id)) {
         return
       }
 
-      const quiet = instant || ctx.reduced
-      const star = build(card)
-
-      if (!taken.includes(null)) {
-        makeRoom(star.kind, quiet)
-      }
-
-      const slot = pickSlot(star.kind)
-
-      if (slot < 0) {
-        return
-      }
-
-      // Hidden from the first style pass, so neither the words nor the star
-      // shows before the light arrives.
-      if (!quiet) {
-        star.star.classList.add("wall-stars-wait")
-        star.label.classList.add("wall-stars-wait")
-      }
-
-      stars.set(card.id, star)
-      cam.append(star.node)
-      place(star, slot)
-
-      if (!quiet) {
-        ignite(star)
-      }
-
-      syncLines(quiet ? null : star)
-      syncNames()
-      keepMoving()
+      cards.set(card.id, card)
+      show(card, instant ? "still" : "fly")
     },
     remove: (id) => {
+      cards.delete(id)
+
       const star = stars.get(id)
 
       if (!star) {
@@ -895,9 +945,20 @@ const mount = (ctx: LookContext): LookHandle => {
       takeDown(star, ctx.reduced)
       syncLines(ctx.reduced ? null : star)
       syncNames()
+      refill()
     },
-    pin: setPin,
+    pin: (id) => {
+      const away = id === null || stars.has(id) ? null : cards.get(id)
+
+      // Enlarged in another look, and without a place on this sky.
+      if (away) {
+        show(away, "still")
+      }
+
+      setPin(id)
+    },
     destroy: () => {
+      dead = true
       stopFrames?.()
       stopFrames = null
     },

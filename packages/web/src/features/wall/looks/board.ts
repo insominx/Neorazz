@@ -2,6 +2,7 @@ import "@razzia/web/features/wall/looks/board.css"
 import type {
   LookCard,
   LookContext,
+  LookGroup,
   LookHandle,
   LookModule,
 } from "@razzia/web/features/wall/looks/kit"
@@ -41,7 +42,14 @@ const X1 = 1840
 const TITLE_Y = 36
 const BOTTOM = 1046
 const FROM_CELLS = 6
+// The group column holds the longest label, from this up to what leaves every
+// idea its row. Longer labels are cut there and printed whole, numbered, in a
+// key over the rows.
 const GROUP_CELLS = 8
+const IDEA_CELLS = 60
+// A group's label under an enlarged idea.
+const FOOT_GROUP_CELLS = 30
+const KEY_HEIGHT = 32
 // A flap: half the time for its top half to fall, half for its back to land.
 const FOLD = 120
 const PAGE_MS = 12_000
@@ -520,13 +528,25 @@ const mount = (ctx: LookContext): LookHandle => {
   const spare = ROW.pitch - ROW.width
   const places = Math.floor((X1 - X0 + spare) / ROW.pitch)
   const fieldAt = (place: number) => X0 + place * ROW.pitch
+  const longest = Math.max(
+    0,
+    ...ctx.groups.map(({ label }) => cellsOf(upper(label)).length),
+  )
+  const groupRoom = places - IDEA_CELLS - FROM_CELLS - timeCells - 3
+  const groupCells = Math.max(GROUP_CELLS, Math.min(longest, groupRoom))
+  const keyed = longest > groupCells
+  const groupLabel = ({ index, label }: LookGroup) =>
+    clip(
+      cellsOf(keyed ? `${index + 1} ${upper(label)}` : upper(label)),
+      groupCells,
+    )
   const others: Array<Omit<Column, "x">> = [
     { kind: "from", cells: FROM_CELLS, label: ctx.text.board.from },
     ...(ctx.groups.length
       ? [
           {
             kind: "group" as const,
-            cells: GROUP_CELLS,
+            cells: groupCells,
             label: ctx.text.board.group,
           },
         ]
@@ -604,7 +624,8 @@ const mount = (ctx: LookContext): LookHandle => {
   signField.el.style.left = `${signX}px`
   signField.el.style.top = `${countY}px`
 
-  const labelY = TITLE_Y + titleHeight + 20
+  const keyY = TITLE_Y + titleHeight + 20
+  const labelY = keyY + (keyed ? KEY_HEIGHT : 0)
   const rowsTop = labelY + 32
   const rowCount = Math.max(
     1,
@@ -617,6 +638,22 @@ const mount = (ctx: LookContext): LookHandle => {
     label.style.left = `${field.x}px`
     label.style.top = `${labelY}px`
     layer.append(label)
+  }
+
+  if (keyed) {
+    const key = ctx.el("p", "wall-board-label wall-board-key")
+
+    for (const { index, label, color } of ctx.groups) {
+      const entry = ctx.el("span", null, `${index + 1} ${label}`)
+
+      entry.style.color = color
+      key.append(entry)
+    }
+
+    key.style.left = `${X0}px`
+    key.style.top = `${keyY}px`
+    key.style.maxWidth = `${right - X0}px`
+    layer.append(key)
   }
 
   // Which page shows, at the end of the idea column's label.
@@ -685,8 +722,7 @@ const mount = (ctx: LookContext): LookHandle => {
     const { card } = item
     const group = ctx.group(card.group)
     const name = first && card.name ? clip(cellsOf(card.name), FROM_CELLS) : []
-    const label =
-      first && group ? clip(cellsOf(upper(group.label)), GROUP_CELLS) : []
+    const label = first && group ? groupLabel(group) : []
     const time = first ? cellsOf(ctx.text.time(card.at)) : []
     const parts: Readonly<
       Record<FieldKind, { cells: string[]; color: string }>
@@ -694,7 +730,7 @@ const mount = (ctx: LookContext): LookHandle => {
       idea: { cells: padEnd(item.lines.at(line) ?? [], ideaCells), color: INK },
       from: { cells: padEnd(name, FROM_CELLS), color: NAME },
       group: {
-        cells: padEnd(label, GROUP_CELLS),
+        cells: padEnd(label, groupCells),
         color: group?.color ?? INK,
       },
       time: {
@@ -929,7 +965,7 @@ const mount = (ctx: LookContext): LookHandle => {
     // it.
     const foot: Array<{ cells: string[]; color: string }> = [
       {
-        cells: group ? clip(cellsOf(upper(group.label)), GROUP_CELLS) : [],
+        cells: group ? clip(cellsOf(upper(group.label)), FOOT_GROUP_CELLS) : [],
         color: group?.color ?? INK,
       },
       { cells: clip(cellsOf(ctx.text.time(card.at)), timeCells), color: DIM },

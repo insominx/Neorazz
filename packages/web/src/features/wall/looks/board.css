@@ -191,6 +191,18 @@
   text-align: right;
 }
 
+/* The groups' whole labels, numbered, when one is too long for its column. */
+.wall-board-key {
+  display: flex;
+  gap: 40px;
+}
+
+.wall-board-key span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A row's rail: the recess its flaps sit in. */
 .wall-board-row {
   position: absolute;

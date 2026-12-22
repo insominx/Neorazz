@@ -391,7 +391,9 @@ reference for how a look should read.
   makes each one a star in its group's constellation; Columns drops it into its
   group's column, and a full column shows its ideas a page at a time; the
   Departure board flips it onto split flaps with its group and the time it
-  came. Each look is a module (`features/wall/looks/`) with its stylesheet, on
+  came (a group's name too long for its column is numbered there and printed
+  whole in a key over the rows). Closed, Live feed rolls every answer past as
+  credits. Each look is a module (`features/wall/looks/`) with its stylesheet, on
   the product's fonts and tokens. A switch of look keeps every answer, at rest.
 - **Type.** An idea's text is at least 1.75 rem (28 px at 1080p), the lab's
   lit-room floor: sixty 60-character answers do not fit one screen at the room
@@ -408,9 +410,11 @@ reference for how a look should read.
   where the look rests it and shrink to the look's size as the look lands it.
 - **The presenter's controls (Q).** A look picker (Columns only with groups),
   the Spotlight switch and Close or Done sit at the top left; every answer gets
-  a take-down button, and a click enlarges one (pin).
+  a take-down button, and a click enlarges one (pin), closed or open. The
+  closed feed's credits hold still under the presenter's pointer.
 - **Reduced motion.** Each look drops its glides, falls and flips and sets
-  answers in place; the spotlight shows the answer with no wipe and no flight,
+  answers in place, and the closed feed turns its credits a page at a time; the
+  spotlight shows the answer with no wipe and no flight,
   on the same clock. The wall reads the setting when it mounts, so a change
   applies to the next wall. Show intensity does not change a look: the wall
   plays no sound, and its motion is the look the presenter chose.

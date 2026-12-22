@@ -275,6 +275,80 @@ describe("the Constellation look", () => {
     expect(document.querySelectorAll("[data-wall-card]")).toHaveLength(28)
   })
 
+  const fill = (look: MountedLook, count: number) => {
+    for (let n = 1; n <= count; n += 1) {
+      look.add(card(`c${n}`, { n, group: 0 }), true)
+    }
+  }
+
+  const drawnIds = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-wall-card]")]
+      .filter((node) => !node.classList.contains("wall-stars-gone"))
+      .map((node) => node.dataset.wallCard)
+
+  it("never takes the enlarged idea down to make room", () => {
+    const { look } = setup()
+
+    fill(look, 28)
+    look.pin("c1")
+    look.add(card("c29", { n: 29, group: 0 }), true)
+
+    expect(cardNode("c1")).not.toBeNull()
+    expect(cardNode("c2")).toBeNull()
+    expect(document.querySelector("[data-wall-pinned]")).toHaveAttribute(
+      "data-wall-pinned",
+      "c1",
+    )
+  })
+
+  it("brings ideas that made room back, the newest first, when places free up", async () => {
+    const { look } = setup()
+
+    fill(look, 31)
+    expect(drawnIds()).not.toContain("c3")
+
+    look.remove("c10")
+    look.remove("c11")
+    await Promise.resolve()
+
+    expect(drawnIds()).toHaveLength(28)
+    expect(drawnIds()).toEqual(expect.arrayContaining(["c2", "c3"]))
+    expect(drawnIds()).not.toContain("c1")
+
+    // One removed while it had no place does not come back.
+    look.remove("c1")
+    look.remove("c12")
+    await Promise.resolve()
+    expect(drawnIds()).toHaveLength(27)
+  })
+
+  it("gives a changed idea the place it left, not an older one", async () => {
+    const { look } = setup()
+
+    fill(look, 29)
+    look.remove("c15")
+    look.add(card("c30", { n: 30, group: 0 }), false)
+    await Promise.resolve()
+
+    expect(drawnIds()).toHaveLength(28)
+    expect(drawnIds()).toContain("c30")
+    expect(drawnIds()).toContain("c2")
+    expect(drawnIds()).not.toContain("c1")
+  })
+
+  it("shows an idea enlarged in another look, though it had no place here", () => {
+    const { look } = setup()
+
+    fill(look, 30)
+    look.pin("c1")
+
+    expect(document.querySelector("[data-wall-pinned]")).toHaveAttribute(
+      "data-wall-pinned",
+      "c1",
+    )
+    expect(drawnIds()).toHaveLength(28)
+  })
+
   it("moves the rows down under a taller heading", () => {
     const { look } = setup({ groups: [] })
 

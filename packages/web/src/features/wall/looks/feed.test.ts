@@ -98,6 +98,7 @@ describe("the Live feed look", () => {
     // One last frame lets the shared loop see that nothing needs it.
     runFrames(16)
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     vi.useRealTimers()
     document.body.replaceChildren()
   })
@@ -250,6 +251,132 @@ describe("the Live feed look", () => {
     look.setClosed(false, 2)
     vi.advanceTimersByTime(820)
     expect(document.querySelector("[data-wall-credits]")).toBeNull()
+  })
+
+  // The credits laid out as a browser would: 100 px each, one under another.
+  const layOutCredits = () => {
+    const isCredit = (node: HTMLElement) =>
+      node.classList.contains("wall-feed-credit")
+
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
+      function height(this: HTMLElement) {
+        return isCredit(this) ? 100 : this.childElementCount * 100
+      },
+    )
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(
+      function top(this: HTMLElement) {
+        return isCredit(this)
+          ? [...(this.parentElement?.children ?? [])].indexOf(this) * 100
+          : 0
+      },
+    )
+  }
+
+  const rollY = () =>
+    document.querySelector<HTMLElement>(".wall-feed-roll")?.style.transform
+
+  it("lets the presenter take an idea down, or enlarge it, from the credits", () => {
+    layOutCredits()
+
+    const { look, requestRemove, requestPin } = setup()
+
+    mounted = look
+    look.add(card("c1", { text: "First idea" }), true)
+    look.add(card("c2", { text: "Second idea" }), true)
+    look.setPresenter(true)
+    look.setClosed(true, 2)
+
+    const [first, repeat] = document.querySelectorAll(".wall-feed-copy")
+    const remove = first.querySelector<HTMLButtonElement>(
+      '[data-wall-remove="c2"]',
+    )
+
+    expect(remove).toHaveAccessibleName("Remove this idea")
+    remove?.click()
+    expect(requestRemove).toHaveBeenCalledWith("c2")
+
+    first.querySelector<HTMLElement>(".wall-feed-credit-text")?.click()
+    expect(requestPin).toHaveBeenCalledWith("c1")
+
+    // The repeats take clicks too, and stay out of the tab order.
+    expect(repeat).toHaveAttribute("aria-hidden", "true")
+    expect(
+      [...repeat.querySelectorAll("button")].map(({ tabIndex }) => tabIndex),
+    ).toEqual([-1, -1])
+
+    look.remove("c2")
+    expect(
+      document.querySelector('.wall-feed-roll [data-wall-remove="c2"]'),
+    ).toBeNull()
+  })
+
+  it("holds the credits still under the presenter's pointer, and only theirs", () => {
+    layOutCredits()
+
+    const { look } = setup()
+
+    mounted = look
+    look.add(card("c1"), true)
+    look.setClosed(true, 1)
+    runFrames(200)
+
+    const roll = document.querySelector(".wall-feed-roll")
+
+    roll?.dispatchEvent(new Event("pointerenter"))
+
+    const before = rollY()
+
+    runFrames(200)
+    expect(rollY()).not.toBe(before)
+
+    look.setPresenter(true)
+
+    const held = rollY()
+
+    runFrames(200)
+    expect(rollY()).toBe(held)
+
+    roll?.dispatchEvent(new Event("pointerleave"))
+    runFrames(200)
+    expect(rollY()).not.toBe(held)
+  })
+
+  it("turns through every idea a page at a time under reduced motion", () => {
+    layOutCredits()
+
+    const { look } = setup({ reduced: true })
+    const shown = () =>
+      [...document.querySelectorAll(".wall-feed-credit:not(.off)")].map(
+        (credit) => credit.querySelector("p")?.textContent,
+      )
+
+    mounted = look
+
+    for (let n = 1; n <= 12; n += 1) {
+      look.add(card(`c${n}`, { text: `Idea ${n}` }), true)
+    }
+
+    look.setClosed(true, 12)
+
+    // 590 px hold five ideas of 100.
+    expect(shown()).toEqual(["Idea 1", "Idea 2", "Idea 3", "Idea 4", "Idea 5"])
+    expect(rollY()).toBe("translateY(330px)")
+
+    vi.advanceTimersByTime(12_000)
+    expect(shown()[0]).toBe("Idea 6")
+    expect(rollY()).toBe("translateY(-170px)")
+
+    vi.advanceTimersByTime(12_000)
+    expect(shown()).toEqual(["Idea 11", "Idea 12"])
+
+    // The last page empties: the one before it shows.
+    look.remove("c11")
+    look.remove("c12")
+    expect(shown()[0]).toBe("Idea 6")
+
+    vi.advanceTimersByTime(12_000)
+    expect(shown()[0]).toBe("Idea 1")
+    expect(frames).toHaveLength(0)
   })
 
   it("finishes the typing at once when the wall closes", () => {

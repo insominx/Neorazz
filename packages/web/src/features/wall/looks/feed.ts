@@ -10,7 +10,9 @@ import type {
 // judged: the room typing together. Each idea is one large line; the newest
 // types itself in at the bottom with a cursor while the older lines move up,
 // shrink a little and dim with age. When the wall closes, every idea rolls
-// past like film credits, from the first, on a loop.
+// past like film credits, from the first, on a loop. With the host's controls
+// up the credits take clicks, and hold still under the pointer. A screen that
+// asks for reduced motion gets them a page at a time instead.
 
 // The newest line at 44 px; older lines at 0.8 of it (scaled, so they never
 // re-wrap).
@@ -25,6 +27,10 @@ const TOP_HIDE = 200
 // The credits: where the first idea starts, and pixels a second.
 const ROLL_START = 330
 const ROLL_SPEED = 38
+// Without motion: a page of credits ends here, where the roll's fade starts,
+// and the next one takes its place this often.
+const PAGE_BOTTOM = 920
+const PAGE_MS = 12_000
 // Where the lab's heading ended. A longer prompt moves the fades down.
 const HEADING_BOTTOM = 172
 const PUNCTUATION = /[.,:;!?]/u
@@ -78,6 +84,11 @@ interface Credits {
   last: number | null
   copyHeight: number
   stop: (() => void) | null
+  // The pointer rests on the roll.
+  hovered: boolean
+  // Without motion: the ideas on each page, and the page that shows.
+  pages: HTMLElement[][]
+  page: number
 }
 
 const mount = (ctx: LookContext): LookHandle => {
@@ -520,13 +531,36 @@ const mount = (ctx: LookContext): LookHandle => {
   // ---- Closed: the credits roll, every idea from the first, looping.
   let credits: Credits | null = null
 
-  const creditCopy = () => {
+  // `again` marks a repeat below the first copy: seen and clicked like it, but
+  // read out and tabbed to only once.
+  const creditCopy = (again: boolean) => {
     const copy = ctx.el("div", "wall-feed-copy")
 
-    for (const line of live()) {
-      const credit = ctx.el("div", "wall-feed-credit")
+    if (again) {
+      copy.setAttribute("aria-hidden", "true")
+    }
 
-      credit.append(ctx.el("p", "wall-feed-credit-text", line.card.text))
+    for (const line of live()) {
+      const { id } = line.card
+      const credit = ctx.el("div", "wall-feed-credit")
+      const remove = ctx.el("button", "wall-feed-remove", "×")
+      const text = ctx.el("p", "wall-feed-credit-text", line.card.text)
+
+      remove.type = "button"
+      remove.dataset.wallRemove = id
+      remove.setAttribute("aria-label", ctx.text.remove)
+      remove.addEventListener("click", () => {
+        ctx.requestRemove(id)
+      })
+      text.addEventListener("click", () => {
+        ctx.requestPin(id)
+      })
+
+      if (again) {
+        remove.tabIndex = -1
+      }
+
+      credit.append(remove, text)
 
       const about = meta(line.card, "wall-feed-credit-meta")
 
@@ -540,10 +574,73 @@ const mount = (ctx: LookContext): LookHandle => {
     return copy
   }
 
+  // Shows one page of the credits, whole ideas only, from the roll's start.
+  const showPage = (roll: Credits) => {
+    roll.page = Math.max(0, Math.min(roll.page, roll.pages.length - 1))
+
+    for (const [index, page] of roll.pages.entries()) {
+      for (const credit of page) {
+        credit.classList.toggle("off", index !== roll.page)
+      }
+    }
+
+    roll.y = rollStart - (roll.pages.at(roll.page)?.at(0)?.offsetTop ?? 0)
+    roll.roll.style.transform = `translateY(${roll.y}px)`
+  }
+
+  const fillPages = (roll: Credits, copy: HTMLElement) => {
+    roll.pages = []
+
+    for (const credit of copy.querySelectorAll<HTMLElement>(
+      ".wall-feed-credit",
+    )) {
+      const page = roll.pages.at(-1)
+      const top = page?.at(0)?.offsetTop ?? 0
+
+      if (
+        page &&
+        credit.offsetTop + credit.offsetHeight - top <= PAGE_BOTTOM - rollStart
+      ) {
+        page.push(credit)
+      } else {
+        roll.pages.push([credit])
+      }
+    }
+
+    showPage(roll)
+  }
+
+  // The presenter is about to click an idea, or has tabbed to one: it waits.
+  const held = (roll: Credits) =>
+    ctx.presenter &&
+    (roll.hovered || roll.roll.contains(document.activeElement))
+
+  const turnPages = (roll: Credits) => {
+    ctx.timeout(() => {
+      if (credits !== roll) {
+        return
+      }
+
+      if (roll.pages.length > 1 && !held(roll)) {
+        roll.page = (roll.page + 1) % roll.pages.length
+        showPage(roll)
+      }
+
+      turnPages(roll)
+    }, PAGE_MS)
+  }
+
   const fillRoll = (roll: Credits) => {
-    const first = creditCopy()
+    const first = creditCopy(false)
 
     roll.roll.replaceChildren(first)
+
+    if (ctx.reduced) {
+      fillPages(roll, first)
+
+      return
+    }
+
     roll.copyHeight = first.offsetHeight
 
     // Enough repeats below the first that the loop never shows a gap.
@@ -552,10 +649,7 @@ const mount = (ctx: LookContext): LookHandle => {
       height > 0 && height < 2 * ctx.H;
       height += roll.copyHeight
     ) {
-      const more = creditCopy()
-
-      more.setAttribute("aria-hidden", "true")
-      roll.roll.append(more)
+      roll.roll.append(creditCopy(true))
     }
 
     if (roll.copyHeight > 0) {
@@ -577,6 +671,11 @@ const mount = (ctx: LookContext): LookHandle => {
     const step = Math.min(64, now - (roll.last ?? now))
 
     roll.last = now
+
+    if (held(roll)) {
+      return
+    }
+
     roll.y -= (ROLL_SPEED * step) / 1000
 
     if (roll.copyHeight > 0 && roll.y <= rollStart - roll.copyHeight) {
@@ -622,23 +721,37 @@ const mount = (ctx: LookContext): LookHandle => {
     box.dataset.wallCredits = ""
     box.append(roll)
     layer.append(box)
-    credits = {
+
+    const shown: Credits = {
       box,
       roll,
       y: rollStart,
       last: null,
       copyHeight: 0,
       stop: null,
+      hovered: false,
+      pages: [],
+      page: 0,
     }
-    fillRoll(credits)
+
+    roll.addEventListener("pointerenter", () => {
+      shown.hovered = true
+    })
+    roll.addEventListener("pointerleave", () => {
+      shown.hovered = false
+    })
+    credits = shown
+    fillRoll(shown)
     feed.classList.add("away")
 
     // Commits the hidden credits so they fade in.
     void box.offsetWidth
     box.classList.add("on")
 
-    if (!ctx.reduced) {
-      credits.stop = ctx.onFrame(rollTick)
+    if (ctx.reduced) {
+      turnPages(shown)
+    } else {
+      shown.stop = ctx.onFrame(rollTick)
     }
   }
 

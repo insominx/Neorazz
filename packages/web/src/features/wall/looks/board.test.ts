@@ -115,6 +115,45 @@ describe("the Departure board look", () => {
     expect(ideaWidth()).toBeGreaterThan(withGroups)
   })
 
+  it("widens the group column for its labels while every idea keeps its row", () => {
+    const { look } = setup({ groups: ["Time", "Not enough"] })
+
+    look.add(card("c1", { group: 1, text: "x".repeat(60) }), true)
+
+    expect(flaps(cardNodeOf("c1"))).toContain("NOT ENOUGH")
+    expect(flaps(rows()[1]).trim()).toBe("")
+    expect(document.querySelector(".wall-board-key")).toBeNull()
+  })
+
+  it("numbers labels too long for the column, and prints them whole in a key", () => {
+    const { look } = setup({ groups: ["Not enough time", "Not enough money"] })
+
+    look.add(card("c1", { n: 1, group: 0, text: "x".repeat(60) }), true)
+    look.add(card("c2", { n: 2, group: 1 }), true)
+
+    expect(flaps(cardNodeOf("c1"))).toContain("1 NOT ENO")
+    expect(flaps(cardNodeOf("c2"))).toContain("2 NOT ENO")
+    // The first idea still fits its row.
+    expect(rows()[1]).toHaveAttribute("data-wall-card", "c2")
+
+    const key = [...document.querySelectorAll(".wall-board-key span")]
+
+    expect(key.map(({ textContent }) => textContent)).toEqual([
+      "1 Not enough time",
+      "2 Not enough money",
+    ])
+
+    look.pin("c2")
+    runFrames(4000)
+    expect(
+      fieldText(
+        document.querySelector(
+          "[data-wall-pinned] > .wall-board-f:not(.wall-board-big-line)",
+        ) ?? undefined,
+      ),
+    ).toBe("NOT ENOUGH MONEY")
+  })
+
   it("carries an idea too long for its row on in the row below", () => {
     const { look } = setup()
 
