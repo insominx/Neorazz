@@ -161,8 +161,9 @@ const deckCommandSchema = z.discriminatedUnion("type", [
   // An idea wall typed on the slide (ADR 0010), started in the lobby or
   // between questions. As for a poll, the server holds the rules and answers
   // `invalid` to a definition that fails them; an unknown look, or one the
-  // wall cannot take, opens in the first of `wallLooks`. Wall commands are
-  // never queued.
+  // wall cannot take, opens in the first of `wallLooks`. A wall that was
+  // dismissed while it was open goes on as it was left, so a deck starts it
+  // each time its slide comes up. Wall commands are never queued.
   z.object({
     ...envelope,
     type: z.literal("startWall"),
@@ -176,7 +177,8 @@ const deckCommandSchema = z.discriminatedUnion("type", [
   // Phones stop taking answers; the answers stay on the stage. Named as a
   // poll's close is, so a late one changes nothing (`notCurrent`).
   z.object({ ...envelope, type: z.literal("closeWall"), ...wallTarget }),
-  // Takes the wall away and gives the room back to the quiz.
+  // Takes the wall away and gives the room back to the quiz. An open wall
+  // stops taking answers until the next `startWall` with its id.
   z.object({ ...envelope, type: z.literal("dismissWall"), ...wallTarget }),
   // The live switch: the look, the spotlight, or both, at any time without
   // losing an answer. While a closed wall is shown again (`reviewWall`) it

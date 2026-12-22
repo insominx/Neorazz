@@ -131,6 +131,9 @@ export class WallManager {
   private done: WallDone[] = []
   // A closed wall as it was left, for a review, by its id.
   private readonly left = new Map<string, WallHostView>()
+  // The walls that left the stage while they were open, with their seats and
+  // limits: each waits for its slide to come back (`resume`).
+  private readonly held = new Map<string, Stage>()
   // Nonce to the time its card was accepted, oldest first.
   private readonly nonces = new Map<string, number>()
 
@@ -155,6 +158,11 @@ export class WallManager {
 
   hasRun(id: string): boolean {
     return this.done.some((wall) => wall.id === id)
+  }
+
+  // It left the stage while it was open, so it can go on (`resume`).
+  isHeld(id: string): boolean {
+    return this.held.has(id)
   }
 
   isFull(): boolean {
@@ -224,6 +232,32 @@ export class WallManager {
     })
   }
 
+  /**
+   * Puts a wall that left the stage open back on it, as it was: its cards,
+   * look and spotlight, each phone's own card and its limits. The room has
+   * decided that it may start, as for `start`. False for any other wall.
+   */
+  resume(id: string): boolean {
+    const stage = this.held.get(id)
+
+    if (!stage) {
+      return false
+    }
+
+    this.close()
+    this.putAway()
+    this.held.delete(id)
+    this.left.delete(id)
+    this.done = this.done.filter((wall) => wall.id !== id)
+    stage.phase = "open"
+    this.stage = stage
+    this.keep(() => {
+      delete stage.kept.closedAt
+    })
+
+    return true
+  }
+
   // Phones stop; the cards stay up. `none` when no open wall is on the stage.
   close(): WallOutcome {
     const { stage } = this
@@ -241,13 +275,20 @@ export class WallManager {
     return "accepted"
   }
 
-  // Takes the wall off the stage, closing it first if it is open.
+  // Takes the wall off the stage. An open one closes first, and is held: it
+  // goes on if it starts again. One the presenter closed stays closed.
   dismiss(): WallOutcome {
-    if (!this.stage) {
+    const { stage } = this
+
+    if (!stage) {
       return "none"
     }
 
-    this.close()
+    if (this.close() === "accepted") {
+      stage.pinned = null
+      this.held.set(stage.id, stage)
+    }
+
     this.putAway()
 
     return "accepted"
@@ -542,6 +583,7 @@ export class WallManager {
   stop(): void {
     this.stage = null
     this.left.clear()
+    this.held.clear()
     this.nonces.clear()
   }
 

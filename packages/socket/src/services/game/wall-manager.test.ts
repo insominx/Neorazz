@@ -185,6 +185,105 @@ describe("WallManager: the stage", () => {
   })
 })
 
+describe("WallManager: a wall whose slide went away and came back", () => {
+  it("goes on as it was left, without its pin", () => {
+    const { wall, send, later } = setup()
+
+    wall.start(definition())
+    send(ZELDA, "A Gold Rush story")
+    wall.setView("constellation", true)
+    wall.pin(wall.hostView()?.cards[0].id)
+    wall.dismiss()
+
+    expect(wall.isHeld("shelf")).toBe(true)
+    expect(send(BOB, "While it is away").outcome).toBe("closed")
+
+    later(60_000)
+
+    expect(wall.resume("shelf")).toBe(true)
+    expect(wall.isHeld("shelf")).toBe(false)
+    expect(wall.isOpen()).toBe(true)
+    expect(wall.hostView()).toMatchObject({
+      phase: "open",
+      look: "constellation",
+      spotlight: true,
+      pinned: null,
+      cards: [{ n: 1, text: "A Gold Rush story" }],
+    })
+    expect(wall.phoneView("zelda-client")?.mine?.text).toBe("A Gold Rush story")
+    expect(send(BOB, "Now it is back").outcome).toBe("accepted")
+    // The seat's card is still its one card.
+    expect(send(ZELDA, "A longer Gold Rush story").outcome).toBe("accepted")
+    expect(wall.hostView()?.cards.map((card) => [card.n, card.text])).toEqual([
+      [2, "Now it is back"],
+      [3, "A longer Gold Rush story"],
+    ])
+  })
+
+  it("is done only while it is away, in the list and in the record", () => {
+    const { wall, send } = setup()
+
+    wall.start(definition())
+    send(ZELDA, "A Gold Rush story")
+    wall.dismiss()
+
+    expect(wall.doneList()).toEqual([{ id: "shelf", cards: 1 }])
+    expect(wall.leftView("shelf")?.phase).toBe("closed")
+    expect(wall.getRecord()?.walls[0].closedAt).toBeDefined()
+
+    wall.resume("shelf")
+    send(BOB, "Now it is back")
+
+    expect(wall.doneList()).toEqual([])
+    expect(wall.leftView("shelf")).toBeNull()
+    expect(wall.getRecord()?.walls).toHaveLength(1)
+    expect(wall.getRecord()?.walls[0]).not.toHaveProperty("closedAt")
+
+    wall.dismiss()
+
+    expect(wall.doneList()).toEqual([{ id: "shelf", cards: 2 }])
+    expect(wall.getRecord()?.walls[0].cards).toHaveLength(2)
+    expect(wall.getRecord()?.walls[0].closedAt).toBeDefined()
+  })
+
+  it("keeps a removed seat out and every limit counted", () => {
+    const { wall, send, later } = setup()
+
+    wall.start(definition())
+    send(ZELDA, "Not for the room")
+    wall.remove(wall.hostView()?.cards[0].id)
+
+    for (let index = 0; index < WALL_LIMITS.PER_SEAT; index += 1) {
+      later(WALL_LIMITS.SPACING_MS)
+      send(BOB, `Idea ${index}`)
+    }
+
+    wall.dismiss()
+    later(60_000)
+    wall.resume("shelf")
+
+    expect(send(ZELDA, "Again").outcome).toBe("removed")
+    expect(send(BOB, "One more").outcome).toBe("tooMany")
+  })
+
+  it("does not go on once the presenter closed it, or once the room stopped", () => {
+    const { wall } = setup()
+
+    wall.start(definition())
+    wall.close()
+    wall.dismiss()
+
+    expect(wall.isHeld("shelf")).toBe(false)
+    expect(wall.resume("shelf")).toBe(false)
+
+    wall.start(definition({ id: "next" }))
+    wall.dismiss()
+    wall.stop()
+
+    expect(wall.resume("next")).toBe(false)
+  })
+})
+
 describe("WallManager: the view", () => {
   it("switches the look and the spotlight, either alone", () => {
     const { wall } = setup()

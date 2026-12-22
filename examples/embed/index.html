@@ -198,6 +198,7 @@ Both</textarea
             <button data-do="startWall">Start</button>
             <button data-do="closeWall">Close</button>
             <button data-do="dismissWall">Dismiss</button>
+            <button data-do="resumeWall">Start it again</button>
             <button data-do="wallLook">Use this look</button>
             <button data-do="wallSpotlight">Spotlight</button>
           </div>
@@ -288,6 +289,9 @@ Both</textarea
         quiz.ready.then(() => log("Host page answered: ready"))
 
         const quizId = () => $("quiz").value.trim()
+        // The last wall started. A deck sends the same one each time its slide
+        // comes up, and dismissWall when the slide goes.
+        let wall = null
         const actions = {
           open: () =>
             quiz.ensureGame({ quiz: quizId(), restart: "ifFinished" }),
@@ -315,14 +319,18 @@ Both</textarea
               .map((line) => line.trim())
               .filter(Boolean)
 
-            quiz.startWall({
-              wall: {
-                id: "wall-" + Date.now(),
-                prompt: $("wall-prompt").value,
-                look: $("wall-look").value,
-                ...(groups.length ? { groups } : {}),
-              },
-            })
+            wall = {
+              id: "wall-" + Date.now(),
+              prompt: $("wall-prompt").value,
+              look: $("wall-look").value,
+              ...(groups.length ? { groups } : {}),
+            }
+            quiz.startWall({ wall })
+          },
+          resumeWall: () => {
+            if (wall) {
+              quiz.startWall({ wall })
+            }
           },
           closeWall: () => quiz.closeWall(),
           dismissWall: () => quiz.dismissWall(),

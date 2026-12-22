@@ -268,10 +268,11 @@ describe("Game: starting a wall", () => {
     expect(lastHost(setup)?.look).toBe("feed")
   })
 
-  it("runs once per room, and at most 50 per room", () => {
+  it("runs once per room when closed, and at most 50 per room", () => {
     const setup = createGame()
 
     setup.game.startWall(setup.manager, WALL)
+    setup.game.closeWall(setup.manager)
     setup.game.dismissWall(setup.manager)
 
     expect(setup.game.startWall(setup.manager, WALL)).toBe("alreadyRan")
@@ -286,6 +287,10 @@ describe("Game: starting a wall", () => {
     expect(
       setup.game.startWall(setup.manager, { ...WALL, id: "one-more" }),
     ).toBe("full")
+    // One of the fifty that was left open still goes on.
+    expect(setup.game.startWall(setup.manager, { ...WALL, id: "wall-1" })).toBe(
+      "accepted",
+    )
   })
 
   it("starts between questions and after the podium, not while a question runs", async () => {
@@ -478,6 +483,39 @@ describe("Game: closing and leaving", () => {
     expect(lectureStates(setup).at(-1)?.wallsDone).toEqual([
       { id: "shelf", cards: 0 },
     ])
+  })
+
+  it("takes ideas only while its slide is up: dismissed open, it goes on when it starts again", async () => {
+    const setup = createGame()
+
+    setup.game.startWall(setup.manager, WALL)
+    setup.send(setup.zelda, ZELDA_TEXT)
+    setup.game.dismissWall(setup.manager, "shelf")
+
+    expect(setup.send(setup.bob, BOB_TEXT)).toBe("closed")
+
+    // The quiz has the room meanwhile, and the wall waits for it.
+    expect(setup.game.playQuestion(setup.manager, 0)).toBe("accepted")
+    expect(setup.game.startWall(setup.manager, WALL)).toBe("busy")
+    await vi.advanceTimersByTimeAsync(60_000)
+    setup.emitted.length = 0
+
+    expect(setup.game.startWall(setup.manager, { ...WALL, look: "feed" })).toBe(
+      "accepted",
+    )
+    expect(lastHost(setup)).toMatchObject({
+      id: "shelf",
+      phase: "open",
+      look: "board",
+      cards: [{ text: ZELDA_TEXT }],
+    })
+    expect(phoneViews(setup, "zelda-sock").at(-1)?.mine?.text).toBe(ZELDA_TEXT)
+    expect(phoneViews(setup, "bob-sock").at(-1)).toMatchObject({
+      phase: "open",
+      mine: null,
+    })
+    expect(lectureStates(setup).at(-1)).not.toHaveProperty("wallsDone")
+    expect(setup.send(setup.bob, BOB_TEXT)).toBe("accepted")
   })
 
   it("gives the host a closed wall as it was left, for a review", () => {

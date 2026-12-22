@@ -1056,7 +1056,8 @@ class Game {
    * Starts a wall sent with the command, as a deck's slide defines it. The
    * order of the checks is the contract's (ADR 0010). A closed poll's result
    * or a closed wall on the stage gives way in the same step; anything open
-   * answers `busy`.
+   * answers `busy`. A wall that left the stage open goes on as it was left, so
+   * a deck starts it whenever its slide comes up.
    */
   startWall(socket: Socket, definition: unknown): WallOutcome {
     const refusal = this.wallRefusal(socket)
@@ -1076,11 +1077,13 @@ class Game {
       return "busy"
     }
 
-    if (lane.hasRun(wall.id)) {
+    const held = lane.isHeld(wall.id)
+
+    if (!held && lane.hasRun(wall.id)) {
       return "alreadyRan"
     }
 
-    if (lane.isFull()) {
+    if (!held && lane.isFull()) {
       return "full"
     }
 
@@ -1088,11 +1091,21 @@ class Game {
       this.poll.dismiss(socket)
     }
 
-    lane.start(wall)
+    if (held) {
+      lane.resume(wall.id)
+    } else {
+      lane.start(wall)
+    }
+
     // A wall after the podium closes onto the quiz-over wait, never back onto
     // a phone's final place.
     this.restStandings()
     this.emitWallStage()
+
+    // It is open again, so it leaves `wallsDone`.
+    if (held) {
+      this.emitLectureState()
+    }
 
     return "accepted"
   }
@@ -1117,7 +1130,7 @@ class Game {
   }
 
   // Takes the wall off the stage and gives the room back to the quiz. An open
-  // wall closes first, so it counts as run.
+  // wall stops taking cards and counts as run until it starts again.
   dismissWall(socket: Socket, wallId?: string): WallOutcome {
     const refusal = this.wallRefusal(socket) ?? this.wallTargetRefusal(wallId)
 

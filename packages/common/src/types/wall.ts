@@ -92,7 +92,8 @@ export type WallOutcome =
   | "none"
   // A definition, a look or a card id that fails the rules.
   | "invalid"
-  // A wall runs once per room: this one has already closed here.
+  // The presenter closed this wall here. One that left the stage while it was
+  // open goes on instead.
   | "alreadyRan"
   // The room has run as many walls as it keeps.
   | "full"
@@ -127,7 +128,8 @@ export interface WallRecordWall {
   prompt: string
   groups: string[]
   startedAt: string
-  // Absent while the wall is open, or if its room closed on it.
+  // Absent while the wall is open, or if its room closed on it. A wall that
+  // goes on after it left the stage loses it until it closes again.
   closedAt?: string
   // In the order they arrived; a replaced card keeps only its latest text and
   // a removed one is gone.

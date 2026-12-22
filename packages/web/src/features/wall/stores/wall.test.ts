@@ -72,6 +72,15 @@ describe("the wall store on a phone", () => {
     expect(loadWallDraft("ideas").text).toBe("More labs")
   })
 
+  it("has the unsent card back when the wall's slide comes back", () => {
+    store().applyPhone(view())
+    store().editDraft({ text: "More labs", named: false })
+    store().applyPhone(null)
+    store().applyPhone(view())
+
+    expect(store().draft).toMatchObject({ text: "More labs", named: false })
+  })
+
   it("puts the sent card in the box for a change, and keeps it up meanwhile", () => {
     store().applyPhone(
       view({ mine: { text: "More labs", group: 1, named: false } }),
