@@ -47,9 +47,12 @@ const UNWANTED =
   /[\u0000-\u0008\u000E-\u001F\u007F-\u009F\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069]/gu
 
 // Marks stacked on one letter past the fourth: they climb over the lines
-// above and below. No script needs more on a letter. The joiners count too, so
-// they cannot split a stack.
-const STACKED = /([\p{M}\u200C\u200D]{4})[\p{M}\u200C\u200D]+/gu
+// above and below. Only marks without a width of their own stack; a Burmese
+// syllable carries five with its vowels, which take their own room. What draws
+// nothing between two marks (a joiner, a soft hyphen, a tag) does not start a
+// new stack.
+const STACKED =
+  /((?:[\p{Mn}\p{Me}]\p{Cf}*){3}[\p{Mn}\p{Me}])(?:\p{Cf}*[\p{Mn}\p{Me}])+/gu
 
 // What draws nothing yet counts as a letter or a symbol: fillers, joiners and
 // the blank Braille pattern.

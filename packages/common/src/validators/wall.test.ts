@@ -94,13 +94,24 @@ describe("cleanWallText", () => {
 
     expect(cleanWallText(hebrew)).toBe(hebrew)
     expect(cleanWallText(vietnamese)).toBe(vietnamese)
+
+    // "Hope" and "reduce" in Burmese, a Tibetan and a Khmer word, and an emoji
+    // spelled with tags.
+    for (const word of ["မျှော်လင့်", "လျှော့", "བསྒྲུབས", "ស្ត្រី", "🏴󠁧󠁢󠁥󠁮󠁧󠁿"]) {
+      expect(cleanWallText(word)).toBe(word)
+    }
+
     expect(cleanWallText(`a${accent.repeat(55)}b`)).toBe(
       `a${accent.repeat(4)}b`,
     )
-    // A joiner between them does not start a new tower.
-    expect(
-      cleanWallText(`a${`${accent.repeat(3)}${ZWJ}`.repeat(10)}`),
-    ).toHaveLength(5)
+    // What draws nothing between them does not start a new tower: a joiner, a
+    // soft hyphen, a tag.
+    for (const code of [0x200d, 0xad, 0xe0061]) {
+      const split = `${accent.repeat(3)}${String.fromCodePoint(code)}`
+      const cleaned = cleanWallText(`a${split.repeat(8)}`) ?? ""
+
+      expect(cleaned.split(accent)).toHaveLength(5)
+    }
   })
 
   it("refuses a huge string before cleaning it", () => {
