@@ -10,7 +10,8 @@ import { wallDraftForSend } from "@razzia/web/features/wall/utils/draft"
  * into the draft before the send leaves, so a reload in between still sends
  * it again as a repeat. `accepted` ends the change (the server's view brings
  * the card back); anything else keeps the draft for another try, with a line
- * that says why.
+ * that says why. An answer that comes back once the phone has moved on to
+ * another wall, or to none, says nothing about what it shows now.
  */
 export const sendWallDraft = async (
   socket: SocketContextValue["socket"],
@@ -44,6 +45,10 @@ export const sendWallDraft = async (
     )
   })
   const after = useWallStore.getState()
+
+  if (after.phone?.id !== phone.id) {
+    return
+  }
 
   after.setSending(false)
 

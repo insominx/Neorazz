@@ -189,6 +189,7 @@ const deckCommandSchema = z.discriminatedUnion("type", [
   }),
   // Shows a wall that closed in this room again, as it was left, in place of
   // the stage, or (null) stops. Only this page changes, as with `reviewPoll`.
+  // A `startWall` that is accepted stops it too.
   z.object({
     ...envelope,
     type: z.literal("reviewWall"),

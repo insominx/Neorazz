@@ -556,7 +556,16 @@ export const useDeckBridge = () => {
       send.emit(
         EVENTS.MANAGER.START_WALL,
         { gameId, wall: command.wall },
-        answer,
+        (error: Error | null, outcome?: WallOutcome) => {
+          // A closed wall shown again gives way to the one that starts, or it
+          // would cover it while the phones answer.
+          if (!error && outcome === "accepted") {
+            wallReviewWanted.current = null
+            useWallStore.getState().setReview(null)
+          }
+
+          answer(error, outcome)
+        },
       )
 
       return

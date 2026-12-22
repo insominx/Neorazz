@@ -59,17 +59,25 @@ export const useWallStore = create<WallStore>((set, get) => ({
     const before = get().phone
 
     if (!view) {
-      set({ phone: null, draft: null, editing: false, result: null })
+      set({
+        phone: null,
+        draft: null,
+        editing: false,
+        sending: false,
+        result: null,
+      })
 
       return
     }
 
-    // Another wall: its own draft, or an empty one.
+    // Another wall: its own draft, or an empty one. A send still out was for
+    // the wall before it.
     if (before?.id !== view.id) {
       set({
         phone: view,
         draft: loadWallDraft(view.id),
         editing: false,
+        sending: false,
         result: null,
       })
 

@@ -102,6 +102,42 @@ describe("sending a phone's card", () => {
     expect(again.nonce).toBe(first.nonce)
   })
 
+  it("lets an answer for the wall before say nothing on the next one", async () => {
+    let late: Ack = () => {
+      throw new Error("nothing was sent")
+    }
+
+    emit.mockImplementation((_event: string, _payload: unknown, ack: Ack) => {
+      late = ack
+    })
+
+    const first = sendWallDraft(socket, "g1")
+
+    store().applyPhone(view({ id: "next" }))
+    // The next wall's box is free at once.
+    expect(store().sending).toBe(false)
+
+    store().editDraft({ text: "Fewer slides" })
+
+    const second = sendWallDraft(socket, "g1")
+    const answerSecond = late
+
+    expect(sends().map(({ wallId }) => wallId)).toEqual(["ideas", "next"])
+
+    const [, , answerFirst] = emit.mock.calls[0] as [string, unknown, Ack]
+
+    answerFirst("closed")
+    await first
+    expect(store().result).toBeNull()
+    // The next wall's own send is still out.
+    expect(store().sending).toBe(true)
+
+    answerSecond("tooFast")
+    await second
+    expect(store().sending).toBe(false)
+    expect(store().result).toBe("tooFast")
+  })
+
   it("sends nothing while a send is out, or for a wall that has gone", async () => {
     store().setSending(true)
     await sendWallDraft(socket, "g1")

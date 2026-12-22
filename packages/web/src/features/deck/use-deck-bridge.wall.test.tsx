@@ -740,6 +740,29 @@ describe("useDeckBridge and the idea wall", () => {
     ])
   })
 
+  it("reviewWall: gives way to a wall that starts, and only then", () => {
+    render()
+    attach(done)
+    sendCommand({ type: "reviewWall", id: "one-change" })
+    answer(left)
+
+    sendCommand({ type: "startWall", wall: { ...definition, id: "next" } })
+    answer("busy")
+    expect(useWallStore.getState().review?.id).toBe("one-change")
+
+    // One more review is on its way when the next start is accepted.
+    sendCommand({ type: "reviewWall", id: "other" })
+
+    const late = mocks.ackEmit.mock.calls.at(-1)
+
+    sendCommand({ type: "startWall", wall: { ...definition, id: "next" } })
+    answer("accepted")
+    answerCall(late, hostView({ id: "other", phase: "closed" }))
+
+    expect(useWallStore.getState().review).toBeNull()
+    expect(lastState()).toMatchObject({ reviewingWall: null })
+  })
+
   it("reviewWall: drops a wall shown again when the room changes", () => {
     render()
     attach(done)
