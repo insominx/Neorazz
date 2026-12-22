@@ -4,6 +4,8 @@
 config/game.json
 config/assets
 config/results
+config/asks
+config/walls
 config/quizz/_*.mjs
 .env
 .env.*
